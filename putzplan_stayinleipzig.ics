@@ -3,9 +3,12 @@ PRODID:-//StayInLeipzig//Putzplan Mechlerstr 10//DE
 VERSION:2.0
 CALSCALE:GREGORIAN
 METHOD:PUBLISH
+NAME:Putzplan - Mechlerstr. 10 Leipzig
 X-WR-CALNAME:Putzplan - Mechlerstr. 10 Leipzig
 X-WR-TIMEZONE:Europe/Berlin
 X-WR-CALDESC:Reinigungsplan fuer Ferienwohnung Mechlerstrasse 10
+REFRESH-INTERVAL;VALUE=DURATION:PT1H
+X-PUBLISHED-TTL:PT1H
 BEGIN:VTIMEZONE
 TZID:Europe/Berlin
 X-LIC-LOCATION:Europe/Berlin
@@ -26,34 +29,122 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:clean-BOOK-2026-001-20261113@stayinleipzig.de
-DTSTAMP:20261105T101207Z
+DTSTAMP:20261113T110000Z
 DTSTART;TZID=Europe/Berlin:20261113T110000
 DTEND;TZID=Europe/Berlin:20261113T140000
 SUMMARY:Reinigung Ferienwohnung (Wohnungswechsel)
 DESCRIPTION:REINIGUNG & WOHNUNGSWECHSEL\nAbreise Gast: 13.11.2026 um 11:00 
- Uhr\nStatus: Wohnung ist frei bis zum 27.11.2026 (14 Tage Puffer).\n\nWo: 
- Mechlerstraße 10\, Dachgeschoss Mitte (StayInLeipzig)\nWLAN: gigacube-EA6
- A (Passwort: Leipzig2025#)\nKontakt Falko: 0152 53453390\n\nAufgaben:\n- B
- ettwaesche abziehen & frisch beziehen\n- Handtuecher austauschen\n- Bad & 
- Dusche gruendlich reinigen\n- Kueche (Kuehlschrank\, Herd\, Geschirr kontr
- ollieren)\n- Boeden saugen und feucht wischen\n- Muell entsorgen
+ Uhr\nStatus: Wohnung ist frei bis zum 21.11.2026 (7 Tage Puffer).\n\nWo: M
+ echlerstraße 10\, Dachgeschoss Mitte (StayInLeipzig)\nWLAN: gigacube-EA6A
+  (Passwort siehe Gaestemappe)\nKontakt Falko: +49 152 53453390\n\nAufgaben
+ :\n- Bettwaesche abziehen & frisch beziehen\n- Handtuecher austauschen\n- 
+ Bad & Dusche gruendlich reinigen\n- Kueche (Kuehlschrank\, Herd\, Geschirr
+  kontrollieren)\n- Boeden saugen und feucht wischen\n- Muell entsorgen
 LOCATION:Mechlerstraße 10\, Dachgeschoss Mitte\, 04105 Leipzig
 STATUS:CONFIRMED
 TRANSP:OPAQUE
 END:VEVENT
 BEGIN:VEVENT
-UID:clean-MANUAL-1793789066-20261204@stayinleipzig.de
-DTSTAMP:20261105T101207Z
-DTSTART;TZID=Europe/Berlin:20261204T110000
-DTEND;TZID=Europe/Berlin:20261204T140000
+UID:clean-MANUAL-1795253740881-621-20261122@stayinleipzig.de
+DTSTAMP:20261122T110000Z
+DTSTART;TZID=Europe/Berlin:20261122T110000
+DTEND;TZID=Europe/Berlin:20261122T140000
 SUMMARY:Reinigung Ferienwohnung (Wohnungswechsel)
-DESCRIPTION:REINIGUNG & WOHNUNGSWECHSEL\nAbreise Gast: 04.12.2026 um 11:00 
- Uhr\nStatus: Keine direkte Folge-Buchung eingetragen (ausreichend Zeit).\n
- \nWo: Mechlerstraße 10\, Dachgeschoss Mitte (StayInLeipzig)\nWLAN: gigacu
- be-EA6A (Passwort: Leipzig2025#)\nKontakt Falko: 0152 53453390\n\nAufgaben
+DESCRIPTION:REINIGUNG & WOHNUNGSWECHSEL\nAbreise Gast: 22.11.2026 um 11:00 
+ Uhr\nStatus: Wohnung ist frei bis zum 23.11.2026 (1 Tage Puffer).\n\nWo: M
+ echlerstraße 10\, Dachgeschoss Mitte (StayInLeipzig)\nWLAN: gigacube-EA6A
+  (Passwort siehe Gaestemappe)\nKontakt Falko: +49 152 53453390\n\nAufgaben
  :\n- Bettwaesche abziehen & frisch beziehen\n- Handtuecher austauschen\n- 
  Bad & Dusche gruendlich reinigen\n- Kueche (Kuehlschrank\, Herd\, Geschirr
   kontrollieren)\n- Boeden saugen und feucht wischen\n- Muell entsorgen
+LOCATION:Mechlerstraße 10\, Dachgeschoss Mitte\, 04105 Leipzig
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:clean-MANUAL-1795448847026-679-20261204@stayinleipzig.de
+DTSTAMP:20261204T110000Z
+DTSTART;TZID=Europe/Berlin:20261204T110000
+DTEND;TZID=Europe/Berlin:20261204T140000
+SUMMARY:DRINGEND: Reinigung (Gaeste-Wechsel HEUTE!)
+DESCRIPTION:REINIGUNG & WOHNUNGSWECHSEL\nAbreise Gast: 04.12.2026 um 11:00 
+ Uhr\nStatus: ACHTUNG: Neuer Gast reist HEUTE um 14:00 Uhr an! Bitte bis da
+ hin fertig sein.\n\nWo: Mechlerstraße 10\, Dachgeschoss Mitte (StayInLeip
+ zig)\nWLAN: gigacube-EA6A (Passwort siehe Gaestemappe)\nKontakt Falko: +49
+  152 53453390\n\nAufgaben:\n- Bettwaesche abziehen & frisch beziehen\n- Ha
+ ndtuecher austauschen\n- Bad & Dusche gruendlich reinigen\n- Kueche (Kuehl
+ schrank\, Herd\, Geschirr kontrollieren)\n- Boeden saugen und feucht wisch
+ en\n- Muell entsorgen
+LOCATION:Mechlerstraße 10\, Dachgeschoss Mitte\, 04105 Leipzig
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:clean-MANUAL-1794086565525-741-20261206@stayinleipzig.de
+DTSTAMP:20261206T110000Z
+DTSTART;TZID=Europe/Berlin:20261206T110000
+DTEND;TZID=Europe/Berlin:20261206T140000
+SUMMARY:DRINGEND: Reinigung (Gaeste-Wechsel HEUTE!)
+DESCRIPTION:REINIGUNG & WOHNUNGSWECHSEL\nAbreise Gast: 06.12.2026 um 11:00 
+ Uhr\nStatus: ACHTUNG: Neuer Gast reist HEUTE um 14:00 Uhr an! Bitte bis da
+ hin fertig sein.\n\nWo: Mechlerstraße 10\, Dachgeschoss Mitte (StayInLeip
+ zig)\nWLAN: gigacube-EA6A (Passwort siehe Gaestemappe)\nKontakt Falko: +49
+  152 53453390\n\nAufgaben:\n- Bettwaesche abziehen & frisch beziehen\n- Ha
+ ndtuecher austauschen\n- Bad & Dusche gruendlich reinigen\n- Kueche (Kuehl
+ schrank\, Herd\, Geschirr kontrollieren)\n- Boeden saugen und feucht wisch
+ en\n- Muell entsorgen
+LOCATION:Mechlerstraße 10\, Dachgeschoss Mitte\, 04105 Leipzig
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:clean-MANUAL-1795112448171-771-20261210@stayinleipzig.de
+DTSTAMP:20261210T110000Z
+DTSTART;TZID=Europe/Berlin:20261210T110000
+DTEND;TZID=Europe/Berlin:20261210T140000
+SUMMARY:Reinigung Ferienwohnung (Wohnungswechsel)
+DESCRIPTION:REINIGUNG & WOHNUNGSWECHSEL\nAbreise Gast: 10.12.2026 um 11:00 
+ Uhr\nStatus: Wohnung ist frei bis zum 08.01.2027 (29 Tage Puffer).\n\nWo: 
+ Mechlerstraße 10\, Dachgeschoss Mitte (StayInLeipzig)\nWLAN: gigacube-EA6
+ A (Passwort siehe Gaestemappe)\nKontakt Falko: +49 152 53453390\n\nAufgabe
+ n:\n- Bettwaesche abziehen & frisch beziehen\n- Handtuecher austauschen\n-
+  Bad & Dusche gruendlich reinigen\n- Kueche (Kuehlschrank\, Herd\, Geschir
+ r kontrollieren)\n- Boeden saugen und feucht wischen\n- Muell entsorgen
+LOCATION:Mechlerstraße 10\, Dachgeschoss Mitte\, 04105 Leipzig
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:clean-MANUAL-1796183764812-945-20270116@stayinleipzig.de
+DTSTAMP:20270116T110000Z
+DTSTART;TZID=Europe/Berlin:20270116T110000
+DTEND;TZID=Europe/Berlin:20270116T140000
+SUMMARY:Reinigung Ferienwohnung (Wohnungswechsel)
+DESCRIPTION:REINIGUNG & WOHNUNGSWECHSEL\nAbreise Gast: 16.01.2027 um 11:00 
+ Uhr\nStatus: Wohnung ist frei bis zum 25.03.2027 (68 Tage Puffer).\n\nWo: 
+ Mechlerstraße 10\, Dachgeschoss Mitte (StayInLeipzig)\nWLAN: gigacube-EA6
+ A (Passwort siehe Gaestemappe)\nKontakt Falko: +49 152 53453390\n\nAufgabe
+ n:\n- Bettwaesche abziehen & frisch beziehen\n- Handtuecher austauschen\n-
+  Bad & Dusche gruendlich reinigen\n- Kueche (Kuehlschrank\, Herd\, Geschir
+ r kontrollieren)\n- Boeden saugen und feucht wischen\n- Muell entsorgen
+LOCATION:Mechlerstraße 10\, Dachgeschoss Mitte\, 04105 Leipzig
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:clean-MANUAL-1795369518870-158-20270330@stayinleipzig.de
+DTSTAMP:20270330T110000Z
+DTSTART;TZID=Europe/Berlin:20270330T110000
+DTEND;TZID=Europe/Berlin:20270330T140000
+SUMMARY:Reinigung Ferienwohnung (Wohnungswechsel)
+DESCRIPTION:REINIGUNG & WOHNUNGSWECHSEL\nAbreise Gast: 30.03.2027 um 11:00 
+ Uhr\nStatus: Keine direkte Folge-Buchung eingetragen (ausreichend Zeit).\n
+ \nWo: Mechlerstraße 10\, Dachgeschoss Mitte (StayInLeipzig)\nWLAN: gigacu
+ be-EA6A (Passwort siehe Gaestemappe)\nKontakt Falko: +49 152 53453390\n\nA
+ ufgaben:\n- Bettwaesche abziehen & frisch beziehen\n- Handtuecher austausc
+ hen\n- Bad & Dusche gruendlich reinigen\n- Kueche (Kuehlschrank\, Herd\, G
+ eschirr kontrollieren)\n- Boeden saugen und feucht wischen\n- Muell entsor
+ gen
 LOCATION:Mechlerstraße 10\, Dachgeschoss Mitte\, 04105 Leipzig
 STATUS:CONFIRMED
 TRANSP:OPAQUE

@@ -3,9 +3,13 @@ PRODID:-//StayInLeipzig//AutoCheckin Mechlerstr 10//DE
 VERSION:2.0
 CALSCALE:GREGORIAN
 METHOD:PUBLISH
-X-WR-CALNAME:StayInLeipzig Mechlerstr. 10
+NAME:StayInLeipzig Gaeste (Mechlerstr. 10)
+X-WR-CALNAME:StayInLeipzig Gaeste (Mechlerstr. 10)
 X-WR-TIMEZONE:Europe/Berlin
-X-WR-CALDESC:Buchungen fuer Ferienwohnung Mechlerstr. 10 Leipzig
+X-WR-CALDESC:Live-Gaestekalender Ferienwohnung Mechlerstr. 10 Leipzig (Anre
+ ise, Abreise & Aufenthaltsdauer)
+REFRESH-INTERVAL;VALUE=DURATION:PT1H
+X-PUBLISHED-TTL:PT1H
 BEGIN:VTIMEZONE
 TZID:Europe/Berlin
 X-LIC-LOCATION:Europe/Berlin
@@ -26,28 +30,114 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:BOOK-2026-001@stayinleipzig.de
-DTSTAMP:20261105T101207Z
+DTSTAMP:20261102T120000Z
+LAST-MODIFIED:20261102T120000Z
+SEQUENCE:0
 DTSTART;TZID=Europe/Berlin:20261102T120000
 DTEND;TZID=Europe/Berlin:20261113T110000
-SUMMARY:Aktueller Gast (PIN: 24818)
-DESCRIPTION:Gast: Aktueller Gast\nPIN: 24818\n1-Klick Check-in: https://che
- ckin.stayinleipzig.de/?code=24818\nBuchungs-ID: BOOK-2026-001\nWohnung: Me
- chlerstraße 10\, Dachgeschoss Mitte\nWLAN: gigacube-EA6A (PW: Leipzig2025
- #)\nHost Falko: 0152 53453390
+SUMMARY:🏠 Aktueller Gast (11 Nächte · 02.11. 12:00 – 13.11. 11:00)
+DESCRIPTION:Gast: Aktueller Gast\nAufenthalt: 11 Nächte\nStart (Anreise): 
+ 02.11.2026 12:00 Uhr\nEnde (Abreise): 13.11.2026 11:00 Uhr\nStatus: Reserv
+ iert (noch nicht eingecheckt)\nWohnung: Mechlerstraße 10\, Dachgeschoss M
+ itte\, 04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
 LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
 STATUS:CONFIRMED
 TRANSP:OPAQUE
 END:VEVENT
 BEGIN:VEVENT
-UID:MANUAL-1793789066@stayinleipzig.de
-DTSTAMP:20261105T101207Z
-DTSTART;TZID=Europe/Berlin:20261127T140000
+UID:MANUAL-1794086565525-741@stayinleipzig.de
+DTSTAMP:20261204T140000Z
+LAST-MODIFIED:20261204T140000Z
+SEQUENCE:0
+DTSTART;TZID=Europe/Berlin:20261204T140000
+DTEND;TZID=Europe/Berlin:20261206T110000
+SUMMARY:🏠 Sonne (2 Nächte · 04.12. 14:00 – 06.12. 11:00)
+DESCRIPTION:Gast: Sonne\nAufenthalt: 2 Nächte\nStart (Anreise): 04.12.2026
+  14:00 Uhr\nEnde (Abreise): 06.12.2026 11:00 Uhr\nStatus: Reserviert (noch
+  nicht eingecheckt)\nWohnung: Mechlerstraße 10\, Dachgeschoss Mitte\, 041
+ 05 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
+LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:MANUAL-1795112448171-771@stayinleipzig.de
+DTSTAMP:20261206T140000Z
+LAST-MODIFIED:20261206T140000Z
+SEQUENCE:0
+DTSTART;TZID=Europe/Berlin:20261206T140000
+DTEND;TZID=Europe/Berlin:20261210T110000
+SUMMARY:🏠 Strangfeld (4 Nächte · 06.12. 14:00 – 10.12. 11:00)
+DESCRIPTION:Gast: Strangfeld\nAufenthalt: 4 Nächte\nStart (Anreise): 06.12
+ .2026 14:00 Uhr\nEnde (Abreise): 10.12.2026 11:00 Uhr\nStatus: Reserviert 
+ (noch nicht eingecheckt)\nWohnung: Mechlerstraße 10\, Dachgeschoss Mitte\
+ , 04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
+LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:MANUAL-1795253740881-621@stayinleipzig.de
+DTSTAMP:20261121T103600Z
+LAST-MODIFIED:20261121T103600Z
+SEQUENCE:0
+DTSTART;TZID=Europe/Berlin:20261121T103600
+DTEND;TZID=Europe/Berlin:20261122T110000
+SUMMARY:🏠 Goldmann (1 Nacht · 21.11. 10:36 – 22.11. 11:00) ✅
+DESCRIPTION:Gast: Goldmann\nAufenthalt: 1 Nacht\nStart (Anreise): 21.11.202
+ 6 10:36 Uhr\nEnde (Abreise): 22.11.2026 11:00 Uhr\nStatus: Eingecheckt am 
+ 21.11.2026 um 15:57 Uhr\nWohnung: Mechlerstraße 10\, Dachgeschoss Mitte\,
+  04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
+LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:MANUAL-1795369518870-158@stayinleipzig.de
+DTSTAMP:20270325T140000Z
+LAST-MODIFIED:20270325T140000Z
+SEQUENCE:0
+DTSTART;TZID=Europe/Berlin:20270325T140000
+DTEND;TZID=Europe/Berlin:20270330T110000
+SUMMARY:🏠 Andrea Frinz (5 Nächte · 25.03. 14:00 – 30.03. 11:00)
+DESCRIPTION:Gast: Andrea Frinz\nAufenthalt: 5 Nächte\nStart (Anreise): 25.
+ 03.2027 14:00 Uhr\nEnde (Abreise): 30.03.2027 11:00 Uhr\nStatus: Reservier
+ t (noch nicht eingecheckt)\nWohnung: Mechlerstraße 10\, Dachgeschoss Mitt
+ e\, 04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
+LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:MANUAL-1795448847026-679@stayinleipzig.de
+DTSTAMP:20261123T140000Z
+LAST-MODIFIED:20261123T140000Z
+SEQUENCE:0
+DTSTART;TZID=Europe/Berlin:20261123T140000
 DTEND;TZID=Europe/Berlin:20261204T110000
-SUMMARY:Soybas (PIN: 24818)
-DESCRIPTION:Gast: Soybas\nPIN: 24818\n1-Klick Check-in: https://checkin.sta
- yinleipzig.de/?code=24818\nBuchungs-ID: MANUAL-1793789066\nWohnung: Mechle
- rstraße 10\, Dachgeschoss Mitte\nWLAN: gigacube-EA6A (PW: Leipzig2025#)\n
- Host Falko: 0152 53453390
+SUMMARY:🏠 Alexandru Marian Nicolae (11 Nächte · 23.11. 14:00 – 04.12
+ . 11:00) ✅
+DESCRIPTION:Gast: Alexandru Marian Nicolae\nAufenthalt: 11 Nächte\nStart (
+ Anreise): 23.11.2026 14:00 Uhr\nEnde (Abreise): 04.12.2026 11:00 Uhr\nStat
+ us: Eingecheckt am 23.11.2026 um 17:36 Uhr\nWohnung: Mechlerstraße 10\, D
+ achgeschoss Mitte\, 04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de
+ /admin
+LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:MANUAL-1796183764812-945@stayinleipzig.de
+DTSTAMP:20270108T120000Z
+LAST-MODIFIED:20270108T120000Z
+SEQUENCE:0
+DTSTART;TZID=Europe/Berlin:20270108T120000
+DTEND;TZID=Europe/Berlin:20270116T110000
+SUMMARY:🏠 Tanja Küttel (8 Nächte · 08.01. 12:00 – 16.01. 11:00)
+DESCRIPTION:Gast: Tanja Küttel\nAufenthalt: 8 Nächte\nStart (Anreise): 08
+ .01.2027 12:00 Uhr\nEnde (Abreise): 16.01.2027 11:00 Uhr\nStatus: Reservie
+ rt (noch nicht eingecheckt)\nWohnung: Mechlerstraße 10\, Dachgeschoss Mit
+ te\, 04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
 LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
 STATUS:CONFIRMED
 TRANSP:OPAQUE

@@ -7,7 +7,10 @@ Listens on port 8083 (target of Cloudflare Tunnel).
 Provides CORS-enabled API for GitHub Pages and proxies /fhem to local FHEM on port 8086.
 """
 
+import binascii
+import hashlib
 import http.server
+import html as html_lib
 import json
 import os
 import re
@@ -67,6 +70,21 @@ def load_data():
 def save_data(data):
     with open(PINS_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
+
+def ensure_ical_token(data=None):
+    own_load = (data is None)
+    if own_load:
+        data = load_data()
+    settings = data.setdefault("settings", {})
+    tok = str(settings.get("ical_token", "")).strip()
+    if len(tok) < 16:
+        tok = binascii.hexlify(os.urandom(16)).decode("ascii")
+        settings["ical_token"] = tok
+        try:
+            save_data(data)
+        except Exception:
+            pass
+    return tok
 
 def log_access(ip, pin, guest, door, success, message):
     logs = []
@@ -266,6 +284,7 @@ def probe_samsung_tv_ip(ip_addr, timeout=1.0):
             dev = info.get("device", {})
             mac = dev.get("wifiMac") or dev.get("mac") or ""
             name = dev.get("name") or info.get("name") or dev.get("modelName") or "Samsung Smart TV"
+            name = html_lib.unescape(str(name))
             model = dev.get("modelName") or ""
             return {"ip": ip_addr, "mac": mac.upper(), "name": name, "model": model}
     except Exception:
@@ -342,17 +361,32 @@ def launch_samsung_tv_welcome(tv_ip, guest_pin="", settings=None):
 
     if not tv_ip:
         tv_ip = DEFAULT_TV_IP
-    # 2. Try Samsung Tizen REST API browser launch on port 8001 (3202010022079 = Samsung 2025 Browser)
-    for app_id in ("3202010022079", "org.tizen.browser", "CloudBrowser"):
+    # 2. Launch Samsung Browser (3202010022079 on 2025 GU55U7099FUXZG) via JSON metaTag
+    #    (verified live: text/plain -> 400, DIAL 8080 -> pushes browser to background)
+    json_payload = json.dumps({"metaTag": welcome_url}).encode("utf-8")
+    browser_status_url = "http://{0}:8001/api/v2/applications/3202010022079".format(tv_ip)
+
+    def browser_visible():
         try:
-            api_url = "http://{0}:8001/api/v2/applications/{1}".format(tv_ip, app_id)
-            req = urllib.request.Request(api_url, data=welcome_url.encode("utf-8"), method="POST")
-            req.add_header("Content-Type", "text/plain; charset=utf-8")
-            with urllib.request.urlopen(req, timeout=2.0) as resp:
-                if resp.status in (200, 201):
-                    return True
+            with urllib.request.urlopen(browser_status_url, timeout=2.0) as resp:
+                return bool(json.loads(resp.read().decode("utf-8", "ignore")).get("visible"))
         except Exception:
-            pass
+            return False
+
+    for attempt in range(3):
+        for app_id in ("3202010022079", "org.tizen.browser"):
+            try:
+                api_url = "http://{0}:8001/api/v2/applications/{1}".format(tv_ip, app_id)
+                req = urllib.request.Request(api_url, data=json_payload, method="POST")
+                req.add_header("Content-Type", "application/json; charset=utf-8")
+                with urllib.request.urlopen(req, timeout=2.0) as resp:
+                    if resp.status in (200, 201):
+                        break
+            except Exception:
+                pass
+        time.sleep(3)
+        if browser_visible():
+            return True
     return False
 
 def wake_and_greet_tv_async(entry, door="haustuer", manual=False):
@@ -394,7 +428,7 @@ def wake_and_greet_tv_async(entry, door="haustuer", manual=False):
                     time.sleep(delay_sec)
                 for mac_addr in mac_list:
                     ok_w, msg_w = send_wol_magic_packet(mac_addr, tv_ip)
-                    if ok_w:
+                    if ok_w and wol_msg == "Wake-on-LAN gesendet":
                         wol_msg = msg_w
 
             # Wait briefly for TV boot then launch Browser (3202010022079)
@@ -404,6 +438,9 @@ def wake_and_greet_tv_async(entry, door="haustuer", manual=False):
                 disc = discover_samsung_tv()
             if disc and disc.get("ip"):
                 tv_ip = disc["ip"]
+                # Re-read fresh data right before saving (avoid overwriting PIN changes made meanwhile)
+                d = load_data()
+                st = d.get("settings", {})
                 st["tv_ip"] = tv_ip
                 if disc.get("mac"):
                     st["tv_mac"] = disc["mac"]
@@ -425,6 +462,8 @@ def wake_and_greet_tv_async(entry, door="haustuer", manual=False):
     t.start()
 
 class CheckinHandler(http.server.SimpleHTTPRequestHandler):
+    timeout = 15
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
@@ -442,6 +481,16 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
         # 1. Proxy to FHEM
         if parsed.path.startswith("/fhem"):
             self.proxy_to_fhem()
+            return
+
+        # 1b. Clean robots.txt allowing calendar fetchers (Google Calendar / Gmail) on /kalender/
+        if parsed.path == "/robots.txt":
+            self.send_robots_txt(head_only=False)
+            return
+
+        # 1c. Live Calendar ICS Feeds (/kalender/<token>.ics, /kalender/gaeste-public.ics, /kalender/putzplan.ics)
+        if parsed.path.startswith("/kalender/") or parsed.path in ("/buchungen.ics", "/putzplan.ics", "/buchungen_stayinleipzig.ics", "/putzplan_stayinleipzig.ics"):
+            self.route_calendar_path(parsed, head_only=False)
             return
 
         # 2. API Routes
@@ -467,7 +516,97 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             self.path = "/admin.html"
             super().do_GET()
         else:
+            if not self.is_public_static(parsed.path):
+                self.send_error(404, "Not Found")
+                return
             super().do_GET()
+
+    PUBLIC_EXTENSIONS = (".html", ".m3u", ".css", ".js", ".png", ".jpg", ".jpeg", ".gif",
+                         ".svg", ".ico", ".webp", ".woff", ".woff2", ".txt", ".webmanifest")
+
+    def send_robots_txt(self, head_only=False):
+        body = (
+            "User-agent: *\n"
+            "Allow: /kalender/\n"
+            "Allow: /api.php\n"
+            "Disallow: /fhem\n"
+            "Disallow: /admin\n"
+        ).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "public, max-age=3600")
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(body)
+
+    def route_calendar_path(self, parsed, head_only=False):
+        path = parsed.path
+        if path in ("/kalender/putzplan.ics", "/putzplan.ics"):
+            self.handle_cleaning_ical(parsed, head_only=head_only, public_safe=False)
+            return
+        if path in ("/kalender/putzplan-public.ics", "/putzplan_stayinleipzig.ics"):
+            self.handle_cleaning_ical(parsed, head_only=head_only, public_safe=True)
+            return
+        if path in ("/kalender/gaeste-public.ics", "/buchungen_stayinleipzig.ics"):
+            self.handle_ical(parsed, head_only=head_only, public_safe=True)
+            return
+        if path in ("/kalender/buchungen.ics", "/buchungen.ics"):
+            self.handle_ical(parsed, head_only=head_only)
+            return
+        m = re.match(r"^/kalender/([A-Za-z0-9_-]+?)(-ganztags)?\.ics$", path)
+        if m:
+            tok = m.group(1)
+            allday = bool(m.group(2))
+            self.handle_ical(parsed, head_only=head_only, token_override=tok, allday_override=allday)
+            return
+        self.send_error(404, "Not Found")
+
+    def do_HEAD(self):
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/robots.txt":
+            self.send_robots_txt(head_only=True)
+            return
+        if parsed.path.startswith("/kalender/") or parsed.path in ("/buchungen.ics", "/putzplan.ics", "/buchungen_stayinleipzig.ics", "/putzplan_stayinleipzig.ics"):
+            self.route_calendar_path(parsed, head_only=True)
+            return
+        if parsed.path == "/api.php":
+            qs = urllib.parse.parse_qs(parsed.query)
+            action = qs.get("action", [""])[0]
+            if action == "ical":
+                self.handle_ical(parsed, head_only=True)
+                return
+            if action == "cleaning_ical":
+                self.handle_cleaning_ical(parsed, head_only=True)
+                return
+        if parsed.path in ("/", "/mechler", "/mechler/", "/tv", "/tv/", "/admin", "/admin/"):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            return
+        if not self.is_public_static(parsed.path):
+            self.send_error(404, "Not Found")
+            return
+        super().do_HEAD()
+
+    def is_public_static(self, url_path):
+        # Only serve whitelisted static assets - never pins.json, logs, server.py, backups
+        try:
+            clean = urllib.parse.unquote(url_path or "")
+        except Exception:
+            return False
+        if not clean or clean.endswith("/"):
+            return False
+        segments = [s for s in clean.split("/") if s]
+        if not segments:
+            return False
+        for s in segments:
+            if s.startswith(".") or s.startswith("__") or s.startswith("backup") or s == "..":
+                return False
+        name = segments[-1].lower()
+        if ".bak" in name:
+            return False
+        return name.endswith(self.PUBLIC_EXTENSIONS)
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -666,8 +805,15 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             log_access(ip, pin, entry.get("name", "Gast"), door, True, log_msg)
 
             # Auto Wake-on-LAN & TV Welcome when guest opens Haustür (or on first check-in)
-            if (door == "haustuer" or is_first) and settings.get("tv_auto_wake", True) is not False:
-                wake_and_greet_tv_async(entry, door=door, manual=False)
+            # Must NEVER break the guest check-in response -> fully guarded
+            try:
+                if (door == "haustuer" or is_first) and settings.get("tv_auto_wake", True) is not False:
+                    wake_and_greet_tv_async(entry, door=door, manual=False)
+            except Exception as tv_err:
+                try:
+                    log_access("127.0.0.1", pin, entry.get("name", "Gast"), "tv", False, "Smart-TV Fehler: " + str(tv_err))
+                except Exception:
+                    pass
 
             self.send_json({
                 "success": True,
@@ -710,28 +856,40 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
         t = str(text).replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
         return t.replace("\r\n", "\\n").replace("\n", "\\n").replace("\r", "\\n")
 
-    def handle_ical(self, parsed):
+    def handle_ical(self, parsed, head_only=False, token_override=None, allday_override=False, public_safe=False):
         qs = urllib.parse.parse_qs(parsed.query)
         admin_pin = qs.get("admin_pin", [""])[0].strip()
-        if admin_pin not in ("04157", "octasias"):
+        req_token = (token_override or qs.get("token", [""])[0]).strip()
+        if qs.get("public", [""])[0].lower() in ("1", "true", "yes"):
+            public_safe = True
+        data = load_data()
+        expected_token = ensure_ical_token(data)
+
+        authorized = public_safe or (admin_pin in ("04157", "octasias")) or (req_token and req_token == expected_token)
+        if not authorized:
             self.send_response(403)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.end_headers()
-            self.wfile.write(b"403 Unauthorized: Invalid admin_pin")
+            if not head_only:
+                self.wfile.write(b"403 Unauthorized: Invalid calendar token or admin_pin")
             return
 
-        data = load_data()
+        allday = allday_override or (qs.get("allday", [""])[0].lower() in ("1", "true", "yes")) or (qs.get("mode", [""])[0].lower() == "allday")
         pins = data.get("pins", [])
         now_stamp = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
+        cal_name = "StayInLeipzig Gaeste (Ganztags)" if allday else "StayInLeipzig Gaeste (Mechlerstr. 10)"
         lines = [
             "BEGIN:VCALENDAR",
             "PRODID:-//StayInLeipzig//AutoCheckin Mechlerstr 10//DE",
             "VERSION:2.0",
             "CALSCALE:GREGORIAN",
             "METHOD:PUBLISH",
-            "X-WR-CALNAME:StayInLeipzig Mechlerstr. 10",
+            "NAME:{0}".format(cal_name),
+            "X-WR-CALNAME:{0}".format(cal_name),
             "X-WR-TIMEZONE:Europe/Berlin",
-            "X-WR-CALDESC:Buchungen fuer Ferienwohnung Mechlerstr. 10 Leipzig",
+            "X-WR-CALDESC:Live-Gaestekalender Ferienwohnung Mechlerstr. 10 Leipzig (Anreise, Abreise & Aufenthaltsdauer)",
+            "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
+            "X-PUBLISHED-TTL:PT1H",
             "BEGIN:VTIMEZONE",
             "TZID:Europe/Berlin",
             "X-LIC-LOCATION:Europe/Berlin",
@@ -752,42 +910,125 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             "END:VTIMEZONE"
         ]
 
-        def to_dt(s):
-            clean = s.replace(" ", "T").replace("-", "").replace(":", "")
-            if "T" not in clean: clean += "T000000"
-            p = clean.split("T")
-            return p[0][:8] + "T" + (p[1] + "000000")[:6]
-
         for p in pins:
-            if p.get("role") == "admin": continue
-            name = p.get("name", "Gast")
-            pin = str(p.get("pin", ""))
-            booking_id = p.get("booking_id", "PIN-" + pin)
+            if p.get("role") == "admin" or p.get("active", True) is False:
+                continue
+            name = str(p.get("name", "Gast")).strip() or "Gast"
+            pin = str(p.get("pin", "")).strip()
+            booking_id = p.get("booking_id") or ("PIN-" + pin)
             valid_from = p.get("valid_from", "")
             valid_until = p.get("valid_until", "")
-            if not valid_from or not valid_until: continue
+            if not valid_from or not valid_until:
+                continue
 
-            dtstart = to_dt(valid_from)
-            dtend = to_dt(valid_until)
-            uid = "{0}@stayinleipzig.de".format(booking_id)
+            try:
+                d_from = parse_iso(valid_from)
+                d_until = parse_iso(valid_until)
+            except Exception:
+                continue
+            if d_until <= d_from:
+                d_until = d_from + timedelta(hours=1)
 
-            desc = (
-                "Gast: {0}\n"
-                "PIN: {1}\n"
-                "1-Klick Check-in: https://checkin.stayinleipzig.de/?code={1}\n"
-                "Buchungs-ID: {2}\n"
-                "Wohnung: Mechlerstraße 10, Dachgeschoss Mitte\n"
-                "WLAN: gigacube-EA6A (PW: Leipzig2025#)\n"
-                "Host Falko: +49 152 53453390"
-            ).format(name, pin, booking_id)
+            nights = (d_until.date() - d_from.date()).days
+            if nights == 1:
+                duration_str = "1 Nacht"
+            elif nights > 1:
+                duration_str = "{0} Nächte".format(nights)
+            else:
+                hrs = max(1, int(round((d_until - d_from).total_seconds() / 3600.0)))
+                duration_str = "{0} Std.".format(hrs)
+
+            checked_in_raw = p.get("checked_in_at")
+            if checked_in_raw:
+                try:
+                    ci_dt = datetime.strptime(str(checked_in_raw)[:19], "%Y-%m-%d %H:%M:%S")
+                    ci_text = "Eingecheckt am {0} Uhr".format(ci_dt.strftime("%d.%m.%Y um %H:%M"))
+                except Exception:
+                    ci_text = "Eingecheckt ({0})".format(checked_in_raw)
+                status_badge = " ✅"
+            else:
+                ci_text = "Reserviert (noch nicht eingecheckt)"
+                status_badge = ""
+
+            safe_bid = re.sub(r"[^A-Za-z0-9._-]", "-", str(booking_id))
+            uid_suffix = "-allday" if allday else ""
+            uid = "{0}{1}@stayinleipzig.de".format(safe_bid, uid_suffix)
+
+            span_short = "{0} – {1}".format(
+                d_from.strftime("%d.%m. %H:%M"),
+                d_until.strftime("%d.%m. %H:%M")
+            )
+            if allday:
+                end_date = d_until.date()
+                if end_date <= d_from.date():
+                    end_date = d_from.date() + timedelta(days=1)
+                dtstart_line = "DTSTART;VALUE=DATE:{0}".format(d_from.strftime("%Y%m%d"))
+                dtend_line = "DTEND;VALUE=DATE:{0}".format(end_date.strftime("%Y%m%d"))
+                summary = "🏠 {0} ({1} · {2}){3}".format(
+                    name, duration_str, span_short, status_badge
+                )
+            else:
+                dtstart_line = "DTSTART;TZID=Europe/Berlin:{0}".format(d_from.strftime("%Y%m%dT%H%M%S"))
+                dtend_line = "DTEND;TZID=Europe/Berlin:{0}".format(d_until.strftime("%Y%m%dT%H%M%S"))
+                summary = "🏠 {0} ({1} · {2}){3}".format(
+                    name, duration_str, span_short, status_badge
+                )
+
+            if public_safe:
+                desc = (
+                    "Gast: {0}\n"
+                    "Aufenthalt: {1}\n"
+                    "Start (Anreise): {2} Uhr\n"
+                    "Ende (Abreise): {3} Uhr\n"
+                    "Status: {4}\n"
+                    "Wohnung: Mechlerstraße 10, Dachgeschoss Mitte, 04105 Leipzig\n"
+                    "Admin: https://checkin.stayinleipzig.de/admin"
+                ).format(
+                    name,
+                    duration_str,
+                    d_from.strftime("%d.%m.%Y %H:%M"),
+                    d_until.strftime("%d.%m.%Y %H:%M"),
+                    ci_text
+                )
+                stable_stamp = str(p.get("updated_at") or d_from.strftime("%Y%m%dT%H%M%SZ"))
+                ev_dtstamp = stable_stamp
+                last_mod = stable_stamp
+            else:
+                desc = (
+                    "Gast: {0}\n"
+                    "Aufenthalt: {1}\n"
+                    "Anreise: {2} Uhr\n"
+                    "Abreise: {3} Uhr\n"
+                    "Status: {4}\n"
+                    "PIN: {5}\n"
+                    "1-Klick Check-in: https://checkin.stayinleipzig.de/?code={5}\n"
+                    "Buchungs-ID: {6}\n"
+                    "Wohnung: Mechlerstraße 10, Dachgeschoss Mitte, 04105 Leipzig\n"
+                    "WLAN: gigacube-EA6A (PW: Leipzig2025#)\n"
+                    "Host Falko: +49 152 53453390"
+                ).format(
+                    name,
+                    duration_str,
+                    d_from.strftime("%d.%m.%Y %H:%M"),
+                    d_until.strftime("%d.%m.%Y %H:%M"),
+                    ci_text,
+                    pin,
+                    booking_id
+                )
+                ev_dtstamp = now_stamp
+                last_mod = str(p.get("updated_at") or now_stamp)
+
+            seq = int(p.get("ical_seq", 0))
 
             lines.extend([
                 "BEGIN:VEVENT",
                 "UID:{0}".format(uid),
-                "DTSTAMP:{0}".format(now_stamp),
-                "DTSTART;TZID=Europe/Berlin:{0}".format(dtstart),
-                "DTEND;TZID=Europe/Berlin:{0}".format(dtend),
-                "SUMMARY:{0} (PIN: {1})".format(self.escape_ical(name), pin),
+                "DTSTAMP:{0}".format(ev_dtstamp),
+                "LAST-MODIFIED:{0}".format(last_mod),
+                "SEQUENCE:{0}".format(seq),
+                dtstart_line,
+                dtend_line,
+                "SUMMARY:{0}".format(self.escape_ical(summary)),
                 "DESCRIPTION:{0}".format(self.escape_ical(desc)),
                 "LOCATION:{0}".format(self.escape_ical("Mechlerstraße 10, 04105 Leipzig, Deutschland")),
                 "STATUS:CONFIRMED",
@@ -800,23 +1041,36 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
         out = bytearray()
         for l in lines:
             c = l.strip("\r\n")
-            if c: out.extend(self.fold_ical(c))
+            if c:
+                out.extend(self.fold_ical(c))
+
+        raw_bytes = bytes(out)
+        etag = '"{0}"'.format(hashlib.md5(raw_bytes).hexdigest())
+        fname = "stayinleipzig_gaeste_ganztags.ics" if allday else "stayinleipzig_gaeste.ics"
 
         self.send_response(200)
         self.send_header("Content-Type", "text/calendar; charset=utf-8")
-        self.send_header("Content-Disposition", 'inline; filename="stayinleipzig_mechler.ics"')
+        self.send_header("Content-Disposition", 'inline; filename="{0}"'.format(fname))
+        self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+        self.send_header("Pragma", "no-cache")
+        self.send_header("ETag", etag)
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Content-Length", str(len(out)))
+        self.send_header("Content-Length", str(len(raw_bytes)))
         self.end_headers()
-        self.wfile.write(bytes(out))
+        if not head_only:
+            self.wfile.write(raw_bytes)
 
-    def handle_cleaning_ical(self, parsed):
+    def handle_cleaning_ical(self, parsed, head_only=False, public_safe=False):
+        qs = urllib.parse.parse_qs(parsed.query)
+        if qs.get("public", [""])[0].lower() in ("1", "true", "yes"):
+            public_safe = True
         data = load_data()
         pins = data.get("pins", [])
 
         guest_stays = []
         for p in pins:
-            if p.get("role") == "admin": continue
+            if p.get("role") == "admin" or p.get("active", True) is False:
+                continue
             valid_from = p.get("valid_from", "")
             valid_until = p.get("valid_until", "")
             if not valid_from or not valid_until: continue
@@ -841,9 +1095,12 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             "VERSION:2.0",
             "CALSCALE:GREGORIAN",
             "METHOD:PUBLISH",
+            "NAME:Putzplan - Mechlerstr. 10 Leipzig",
             "X-WR-CALNAME:Putzplan - Mechlerstr. 10 Leipzig",
             "X-WR-TIMEZONE:Europe/Berlin",
             "X-WR-CALDESC:Reinigungsplan fuer Ferienwohnung Mechlerstrasse 10",
+            "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
+            "X-PUBLISHED-TTL:PT1H",
             "BEGIN:VTIMEZONE",
             "TZID:Europe/Berlin",
             "X-LIC-LOCATION:Europe/Berlin",
@@ -902,12 +1159,14 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             bid = stay['booking_id'] if stay.get('booking_id') else stay['pin']
             uid = "clean-{0}-{1}@stayinleipzig.de".format(bid, dtstart[:8])
 
+            wlan_line = "WLAN: gigacube-EA6A (Passwort siehe Gaestemappe)" if public_safe else "WLAN: gigacube-EA6A (Passwort: Leipzig2025#)"
+            ev_stamp = co.strftime("%Y%m%dT%H%M%SZ") if public_safe else now_stamp
             desc = (
                 "REINIGUNG & WOHNUNGSWECHSEL\n"
                 "Abreise Gast: {0}\n"
                 "Status: {1}\n\n"
                 "Wo: Mechlerstraße 10, Dachgeschoss Mitte (StayInLeipzig)\n"
-                "WLAN: gigacube-EA6A (Passwort: Leipzig2025#)\n"
+                "{2}\n"
                 "Kontakt Falko: +49 152 53453390\n\n"
                 "Aufgaben:\n"
                 "- Bettwaesche abziehen & frisch beziehen\n"
@@ -916,12 +1175,12 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
                 "- Kueche (Kuehlschrank, Herd, Geschirr kontrollieren)\n"
                 "- Boeden saugen und feucht wischen\n"
                 "- Muell entsorgen"
-            ).format(co_str, buffer_info)
+            ).format(co_str, buffer_info, wlan_line)
 
             lines.extend([
                 "BEGIN:VEVENT",
                 "UID:{0}".format(uid),
-                "DTSTAMP:{0}".format(now_stamp),
+                "DTSTAMP:{0}".format(ev_stamp),
                 "DTSTART;TZID=Europe/Berlin:{0}".format(dtstart),
                 "DTEND;TZID=Europe/Berlin:{0}".format(dtend),
                 "SUMMARY:{0}".format(self.escape_ical(summary)),
@@ -939,13 +1198,20 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             c = l.strip("\r\n")
             if c: out.extend(self.fold_ical(c))
 
+        raw_bytes = bytes(out)
+        etag = '"{0}"'.format(hashlib.md5(raw_bytes).hexdigest())
+
         self.send_response(200)
         self.send_header("Content-Type", "text/calendar; charset=utf-8")
         self.send_header("Content-Disposition", 'inline; filename="putzplan_mechlerstr.ics"')
+        self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+        self.send_header("Pragma", "no-cache")
+        self.send_header("ETag", etag)
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Content-Length", str(len(out)))
+        self.send_header("Content-Length", str(len(raw_bytes)))
         self.end_headers()
-        self.wfile.write(bytes(out))
+        if not head_only:
+            self.wfile.write(raw_bytes)
 
     def handle_admin_list(self, parsed):
         qs = urllib.parse.parse_qs(parsed.query)
@@ -955,6 +1221,7 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             return
 
         data = load_data()
+        ensure_ical_token(data)
         logs = []
         if os.path.exists(LOG_FILE):
             try:
@@ -993,6 +1260,8 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
                     p["valid_from"] = valid_from
                     p["valid_until"] = valid_until
                     p["active"] = True
+                    p["ical_seq"] = int(p.get("ical_seq", 0)) + 1
+                    p["updated_at"] = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
                     updated = True
                     break
 
@@ -1005,7 +1274,9 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
                 "valid_from": valid_from,
                 "valid_until": valid_until,
                 "active": True,
-                "role": "guest"
+                "role": "guest",
+                "ical_seq": 0,
+                "updated_at": datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
             })
         data["pins"] = pins
         save_data(data)
@@ -1210,10 +1481,13 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
         save_data(data)
         self.send_json({"success": True, "message": "PIN geloescht"})
 
+class ThreadingHTTPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
 if __name__ == "__main__":
     print("[*] Starting AutoCheckin Server on port {0}...".format(PORT))
-    socketserver.TCPServer.allow_reuse_address = True
-    httpd = socketserver.TCPServer(("", PORT), CheckinHandler)
+    httpd = ThreadingHTTPServer(("", PORT), CheckinHandler)
     print("[OK] Ready at http://localhost:{0}/".format(PORT))
     try:
         httpd.serve_forever()

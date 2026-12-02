@@ -605,8 +605,9 @@
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
           <a href="gaestemappe.html" target="_blank" class="btn btn-sm" title="Digitale Gästemappe mit WLAN, Bahnen (10/11/16), Bäckern & Karte" style="background:#8b5cf6; color:#fff; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">📖 Gästemappe</a>
           <a href="umgebungskarte_stayinleipzig.pdf" download="umgebungskarte_stayinleipzig.pdf" class="btn btn-sm" title="Speziell erstellte PDF-Umgebungskarte herunterladen" style="background:#0284c7; color:#fff; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">🗺️ PDF-Karte</a>
-          <button class="btn btn-sm" onclick="exportIcalFile()" title="Alle Buchungen als .ics Kalenderdatei herunterladen" style="background:#0284c7; color:#fff;">📅 iCal (.ics)</button>
-          <button class="btn btn-sm" onclick="copyIcalFeedUrl()" title="Live Kalender-Abo Link für Google Kalender / Apple Kalender / Outlook kopieren" style="background:#334155; color:#fff;">🔗 Kalender-Abo</button>
+          <button class="btn btn-sm" onclick="exportIcalFile()" title="Alle aktuellen Buchungen live als .ics Kalenderdatei herunterladen" style="background:#0284c7; color:#fff;">📅 iCal (.ics)</button>
+          <button class="btn btn-sm" onclick="copyIcalFeedUrl()" title="Live Kalender-Feed (.ics) Link für Google Kalender / Gmail / Apple Kalender / Outlook kopieren" style="background:#334155; color:#fff;">🔗 Kalender-Abo</button>
+          <button class="btn btn-sm" onclick="openGoogleCalendarSubscribe()" title="Live Gäste-Kalender mit 1 Klick in Gmail / Google Kalender einbinden" style="background:#16a34a; color:#fff;">📆 Google Kalender</button>
           <select id="sortSelect" onchange="onSortSelectChange(this.value)" class="sort-select" title="Sortierung auswählen">
             <option value="smart_desc">⚡ Aktive zuerst (Neueste absteigend)</option>
             <option value="from_desc">📅 Gültig ab (Absteigend ⬇️)</option>
@@ -1560,14 +1561,23 @@
     copyTextToClipboard(mapUrl, "📖 Link zur Gästemappe kopiert! Kann direkt an Gäste gesendet werden.");
   }
 
+  function getGitHubBookingIcalUrl() {
+    return 'https://checkin.stayinleipzig.de/buchungen_stayinleipzig.ics';
+  }
+
+  function getGitHubCleaningIcalUrl() {
+    return 'https://checkin.stayinleipzig.de/putzplan_stayinleipzig.ics';
+  }
+
   function copyCleaningIcalUrl() {
-    const feedUrl = 'https://checkin.stayinleipzig.de/putzplan_stayinleipzig.ics';
-    copyTextToClipboard(feedUrl, "✅ Putzplan-Abo Link kopiert (GitHub Pages)! Kann direkt per WhatsApp geteilt oder im Kalender abonniert werden.");
+    const feedUrl = getGitHubCleaningIcalUrl();
+    copyTextToClipboard(feedUrl, "✅ Putzplan-Abo Link (GitHub) kopiert! Kann direkt per WhatsApp geteilt oder im Kalender abonniert werden.");
   }
 
   async function exportCleaningIcalFile() {
+    const feedUrl = getGitHubCleaningIcalUrl();
     try {
-      const res = await fetch('putzplan_stayinleipzig.ics?t=' + Date.now());
+      const res = await fetch(feedUrl + '?t=' + Date.now());
       if (res.ok) {
         const text = await res.text();
         const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
@@ -1582,12 +1592,13 @@
         return;
       }
     } catch(e) {}
-    window.location.href = 'putzplan_stayinleipzig.ics';
+    window.location.href = feedUrl;
   }
 
   async function exportIcalFile() {
+    const feedUrl = getGitHubBookingIcalUrl();
     try {
-      const res = await fetch('buchungen_stayinleipzig.ics?t=' + Date.now());
+      const res = await fetch(feedUrl + '?t=' + Date.now());
       if (res.ok) {
         const text = await res.text();
         const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
@@ -1602,12 +1613,19 @@
         return;
       }
     } catch(e) {}
-    window.location.href = 'buchungen_stayinleipzig.ics';
+    window.location.href = feedUrl;
   }
 
   function copyIcalFeedUrl() {
-    const feedUrl = 'https://checkin.stayinleipzig.de/buchungen_stayinleipzig.ics';
-    copyTextToClipboard(feedUrl, "✅ Buchungs-Kalender Link kopiert (GitHub Pages)! Kann in Google Kalender oder Apple Kalender abonniert werden.");
+    const feedUrl = getGitHubBookingIcalUrl();
+    copyTextToClipboard(feedUrl, "✅ Gäste-Kalender Link (.ics auf GitHub) kopiert! In Google Kalender / Gmail: Weitere Kalender (+) → Per URL → einfügen.");
+  }
+
+  function openGoogleCalendarSubscribe() {
+    const feedUrl = getGitHubBookingIcalUrl();
+    const gcalUrl = 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(feedUrl);
+    copyTextToClipboard(feedUrl, "📆 Google Kalender wird geöffnet (GitHub .ics Link zusätzlich kopiert)!");
+    window.open(gcalUrl, '_blank', 'noopener');
   }
 
   function copyLink(link) {

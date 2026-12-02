@@ -1,2 +1,4 @@
-User-agent: *
-Disallow: /
+User-agent: *
+Allow: /buchungen_stayinleipzig.ics
+Allow: /putzplan_stayinleipzig.ics
+Disallow: /
