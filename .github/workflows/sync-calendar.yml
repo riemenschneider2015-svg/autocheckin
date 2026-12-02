@@ -1,0 +1,39 @@
+name: Sync Guest Calendar ICS to GitHub Pages
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch PIN-free ICS feeds from AutoCheckin
+        run: |
+          set -e
+          curl -fsSL --max-time 20 "https://fhem-tuer-mechler-leipzig.stayinleipzig.de/kalender/gaeste-public.ics" -o /tmp/buchungen.ics
+          curl -fsSL --max-time 20 "https://fhem-tuer-mechler-leipzig.stayinleipzig.de/kalender/putzplan-public.ics" -o /tmp/putzplan.ics
+          grep -q "^BEGIN:VCALENDAR" /tmp/buchungen.ics
+          grep -q "^END:VCALENDAR" /tmp/buchungen.ics
+          grep -q "^BEGIN:VCALENDAR" /tmp/putzplan.ics
+          grep -q "^END:VCALENDAR" /tmp/putzplan.ics
+          ! grep -qE "Leipzig2025|\?code=|PIN:" /tmp/buchungen.ics
+          ! grep -qE "Leipzig2025|\?code=|PIN:" /tmp/putzplan.ics
+          mv /tmp/buchungen.ics buchungen_stayinleipzig.ics
+          mv /tmp/putzplan.ics putzplan_stayinleipzig.ics
+      - name: Commit updated ICS if bookings changed
+        run: |
+          if git diff --quiet buchungen_stayinleipzig.ics putzplan_stayinleipzig.ics; then
+            echo "No calendar changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add buchungen_stayinleipzig.ics putzplan_stayinleipzig.ics
+          git commit -m "Auto-update guest & cleaning ICS calendar feeds"
+          git push
