@@ -51,11 +51,11 @@ LAST-MODIFIED:20261204T140000Z
 SEQUENCE:0
 DTSTART;TZID=Europe/Berlin:20261204T140000
 DTEND;TZID=Europe/Berlin:20261206T110000
-SUMMARY:🏠 Sonne (2 Nächte · 04.12. 14:00 – 06.12. 11:00)
+SUMMARY:🏠 Sonne (2 Nächte · 04.12. 14:00 – 06.12. 11:00) ✅
 DESCRIPTION:Gast: Sonne\nAufenthalt: 2 Nächte\nStart (Anreise): 04.12.2026
-  14:00 Uhr\nEnde (Abreise): 06.12.2026 11:00 Uhr\nStatus: Reserviert (noch
-  nicht eingecheckt)\nWohnung: Mechlerstraße 10\, Dachgeschoss Mitte\, 041
- 05 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
+  14:00 Uhr\nEnde (Abreise): 06.12.2026 11:00 Uhr\nStatus: Eingecheckt am 0
+ 4.12.2026 um 18:34 Uhr\nWohnung: Mechlerstraße 10\, Dachgeschoss Mitte\, 
+ 04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
 LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
 STATUS:CONFIRMED
 TRANSP:OPAQUE
