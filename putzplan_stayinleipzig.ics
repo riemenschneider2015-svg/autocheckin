@@ -83,10 +83,10 @@ BEGIN:VEVENT
 UID:clean-MANUAL-1794086565525-741-20261206@stayinleipzig.de
 DTSTAMP:20261206T110000Z
 DTSTART;TZID=Europe/Berlin:20261206T110000
-DTEND;TZID=Europe/Berlin:20261206T140000
+DTEND;TZID=Europe/Berlin:20261206T120000
 SUMMARY:DRINGEND: Reinigung (Gaeste-Wechsel HEUTE!)
 DESCRIPTION:REINIGUNG & WOHNUNGSWECHSEL\nAbreise Gast: 06.12.2026 um 11:00 
- Uhr\nStatus: ACHTUNG: Neuer Gast reist HEUTE um 14:00 Uhr an! Bitte bis da
+ Uhr\nStatus: ACHTUNG: Neuer Gast reist HEUTE um 12:00 Uhr an! Bitte bis da
  hin fertig sein.\n\nWo: Mechlerstraße 10\, Dachgeschoss Mitte (StayInLeip
  zig)\nWLAN: gigacube-EA6A (Passwort siehe Gaestemappe)\nKontakt Falko: +49
   152 53453390\n\nAufgaben:\n- Bettwaesche abziehen & frisch beziehen\n- Ha

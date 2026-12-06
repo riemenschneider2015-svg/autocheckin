@@ -62,14 +62,14 @@ TRANSP:OPAQUE
 END:VEVENT
 BEGIN:VEVENT
 UID:MANUAL-1795112448171-771@stayinleipzig.de
-DTSTAMP:20261206T140000Z
-LAST-MODIFIED:20261206T140000Z
-SEQUENCE:0
-DTSTART;TZID=Europe/Berlin:20261206T140000
+DTSTAMP:20261206T105733Z
+LAST-MODIFIED:20261206T105733Z
+SEQUENCE:1
+DTSTART;TZID=Europe/Berlin:20261206T120000
 DTEND;TZID=Europe/Berlin:20261210T110000
-SUMMARY:🏠 Strangfeld (4 Nächte · 06.12. 14:00 – 10.12. 11:00)
+SUMMARY:🏠 Strangfeld (4 Nächte · 06.12. 12:00 – 10.12. 11:00)
 DESCRIPTION:Gast: Strangfeld\nAufenthalt: 4 Nächte\nStart (Anreise): 06.12
- .2026 14:00 Uhr\nEnde (Abreise): 10.12.2026 11:00 Uhr\nStatus: Reserviert 
+ .2026 12:00 Uhr\nEnde (Abreise): 10.12.2026 11:00 Uhr\nStatus: Reserviert 
  (noch nicht eingecheckt)\nWohnung: Mechlerstraße 10\, Dachgeschoss Mitte\
  , 04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
 LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
