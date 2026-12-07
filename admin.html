@@ -537,8 +537,9 @@
     <div class="card" id="smartTvCard" style="background: linear-gradient(135deg, rgba(30, 41, 59, 0.98), rgba(15, 23, 42, 0.98)); border: 1px solid rgba(34, 197, 94, 0.28); border-left: 5px solid #22c55e;">
       <div class="card-title" style="margin-bottom: 10px;">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <span>📺 Smart-TV Gast-Begrüßung & Wake-on-LAN (Haustür Check-in)</span>
-          <span class="badge badge-active" id="tvAutoWakeBadge">🟢 Auto-Wake bei Haustür aktiv</span>
+          <span>📺 Smart-TV Gast-Begrüßung & Wake-on-LAN (1. Check-in)</span>
+          <span class="badge badge-active" id="tvAutoWakeBadge">🟢 Auto-Wake einmalig beim 1. Gast-Check-in</span>
+          <span class="badge" id="tvWsPairBadge" style="background:rgba(234,179,8,0.18); color:#fde047; border:1px solid rgba(234,179,8,0.35);">🟡 Direkt-URL: Startseite / Kopplung nötig</span>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <a href="tv.html" target="_blank" class="btn btn-sm" style="background:#8b5cf6; color:#ffffff; text-decoration:none;">🖥️ TV-Portal öffnen (tv.html)</a>
@@ -547,7 +548,7 @@
       </div>
 
       <p style="font-size: 13px; color: var(--text-muted); line-height: 1.5; margin-bottom: 14px;">
-        Sobald der Gast unten an der <b>Haustür</b> seinen Check-in-Link betätigt, sendet der Raspberry Pi im Hintergrund sofort ein <b>Wake-on-LAN Magic Packet</b> an den Samsung Smart-TV und öffnet das werbefreie Begrüßungs-Dashboard (<code>tv.html</code>) mit <b>„Herzlich willkommen, Herr / Frau / Firma …“</b>, Live-Wetter Leipzig, Leipzig-Panorama, Radio & Live-TV nach Ländern.
+        <b>Einmalig beim allerersten Check-in eines neuen Gastes</b> (nie bei Master-/Admin-PIN und nie erneut an Folgetagen) weckt der Raspberry Pi den Samsung Smart-TV per <b>Wake-on-LAN</b> und öffnet die Begrüßungsseite (<code>tv.html</code>) mit dem aktuellen Gastnamen, Live-Wetter Leipzig, Radio & Live-TV.
       </p>
 
       <details style="background: rgba(15, 23, 42, 0.65); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;">
@@ -572,8 +573,16 @@
 
           <label style="display:flex; align-items:center; gap:9px; font-size:13px; color:var(--text); cursor:pointer;">
             <input type="checkbox" id="tvAutoWakeCheck" checked style="width:18px; height:18px; min-width:18px;">
-            <span><b>Automatisch beim Öffnen der Haustür:</b> TV per Wake-on-LAN einschalten und aktuellen Gast begrüßen</span>
+            <span><b>Einmalig beim 1. Check-in eines Gastes:</b> TV per Wake-on-LAN einschalten & Begrüßung öffnen (nie bei Admin/Master-PIN und nie an Folgetagen)</span>
           </label>
+
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:10px 12px; background:rgba(15,23,42,0.55); border:1px solid var(--border); border-radius:10px;">
+            <div style="font-size:12.5px; color:#cbd5e1; line-height:1.45;">
+              <b style="color:#fff;">🔗 TV einmalig für Direkt-URL koppeln (Port 8002):</b><br>
+              <span>Damit der Pi beim Check-in <code>tv.html</code> direkt im Browser lädt (auch wenn vorher andere Tabs offen waren). <i>Nur ausführen, wenn kein Gast in der Wohnung ist — am TV einmal „Zulassen“ drücken!</i></span>
+            </div>
+            <button type="button" class="btn btn-sm" id="pairTvBtn" onclick="pairSamsungTvFromAdmin()" style="background:#0284c7; color:#fff; white-space:nowrap;">🔗 TV jetzt koppeln</button>
+          </div>
 
           <div class="form-group" style="margin-bottom: 0;">
             <label for="tvCustomM3uInput">🌍 Eigene Live-TV Senderliste (Ausländische Sender nach Land sortiert – M3U oder <code>Land | Sender | Stream-URL</code>)</label>
@@ -590,7 +599,7 @@
             <ol style="padding-left: 18px; margin-top: 6px;">
               <li><b>Netzwerk-Einschalten aktivieren:</b> Am Samsung TV unter <i>Einstellungen → Allgemein → Netzwerk → Experteneinstellungen → Einschalten über WLAN (Power On with Mobile)</i> auf <b>Ein</b> stellen.</li>
               <li><b>Samsung-Werbung komplett blockieren:</b> Unter <i>Einstellungen → Allgemein → Netzwerk → Netzwerkstatus → IP-Einst. → DNS-Einstellung</i> auf <b>Manuell eingeben</b> stellen und den AdGuard-DNS <code>94.140.14.14</code> eintragen.</li>
-              <li><b>Begrüßungs-Portal als TV-Startseite:</b> Im Samsung Internet-Browser einmal <code>https://checkin.stayinleipzig.de/tv.html</code> als <b>Startseite</b> festlegen und unter <i>Allgemein → Smart-Hub-Einstellungen → Letzte App automatisch starten</i> aktivieren.</li>
+              <li><b>Begrüßungs-Portal als TV-Startseite (wichtig!):</b> Im Samsung Internet-Browser unter <i>Menü (☰) → Einstellungen → Startseite</i> die Adresse <code>https://checkin.stayinleipzig.de/tv.html</code> eintragen und <b>„Startseite öffnen“</b> wählen (und danach oben einmal <b>„🔗 TV jetzt koppeln“</b> drücken, damit die Seite beim Check-in immer direkt geladen wird).</li>
               <li><b>TizenTube (Werbefreies YouTube + SponsorBlock):</b> Auf dem TV die App <i>Apps</i> öffnen → Tasten <code>1 2 3 4 5</code> auf der Fernbedienung tippen → <b>Developer Mode = ON</b> + IP des PCs/Raspberry Pi eintragen → TV neu starten und über <b>TizenBrew</b> (<code>github.com/reisxd/TizenBrew</code>) <b>TizenTube</b> installieren.</li>
             </ol>
           </div>
@@ -2083,15 +2092,58 @@ Falko & the StayInLeipzig Family 🏡✨`;
       if (autoWake) {
         badgeEl.className = 'badge badge-active';
         badgeEl.textContent = settings.tv_mac
-          ? `🟢 Auto-Wake bei Haustür aktiv (${settings.tv_mac})`
-          : '🟢 Auto-Wake bei Haustür aktiv';
+          ? `🟢 Auto-Wake (nur 1. Gast-Check-in · ${settings.tv_mac})`
+          : '🟢 Auto-Wake (nur 1. Gast-Check-in)';
       } else {
         badgeEl.className = 'badge badge-expired';
         badgeEl.textContent = '⚪ Auto-Wake pausiert';
       }
     }
+    const pairBadge = document.getElementById('tvWsPairBadge');
+    if (pairBadge) {
+      if (settings.tv_ws_token) {
+        pairBadge.className = 'badge badge-active';
+        pairBadge.style.cssText = '';
+        pairBadge.textContent = '🟢 TV gekoppelt (Direkt-URL aktiv)';
+      } else {
+        pairBadge.className = 'badge';
+        pairBadge.style.cssText = 'background:rgba(234,179,8,0.18); color:#fde047; border:1px solid rgba(234,179,8,0.35);';
+        pairBadge.textContent = '🟡 Direkt-URL: TV noch nicht gekoppelt';
+      }
+    }
     if (statusEl && settings.tv_name) {
       statusEl.textContent = `Erkannter TV: ${settings.tv_name} (${settings.tv_ip || '-'} / ${settings.tv_mac || '-'})`;
+    }
+  }
+
+  async function pairSamsungTvFromAdmin() {
+    if (!confirm('TV muss eingeschaltet sein und es darf kein Gast in der Wohnung sein. Nach dem Klick erscheint auf dem Fernseher eine Meldung — dort bitte innerhalb von 20 Sekunden auf „Zulassen“ drücken. Jetzt starten?')) {
+      return;
+    }
+    const btn = document.getElementById('pairTvBtn');
+    const statusEl = document.getElementById('tvDiscoveryStatus');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Warte auf „Zulassen“ am TV…'; }
+    if (statusEl) statusEl.textContent = 'Verbinde mit Samsung TV (Port 8002) – bitte jetzt am TV auf „Zulassen“ drücken…';
+    try {
+      const tv_ip = (document.getElementById('tvIpInput')?.value || '').trim();
+      const res = await fetch(getApiEndpoint('admin_pair_tv'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ admin_pin: adminPin, tv_ip: tv_ip, reset: true })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast('✅ ' + (data.message || 'Samsung TV gekoppelt!'));
+        if (statusEl) statusEl.textContent = '✅ ' + (data.message || 'Samsung TV gekoppelt!');
+        loadData();
+      } else {
+        alert(data.error || 'Kopplung fehlgeschlagen');
+        if (statusEl) statusEl.textContent = '❌ ' + (data.error || 'Kopplung fehlgeschlagen');
+      }
+    } catch (e) {
+      alert('Netzwerkfehler bei der TV-Kopplung');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '🔗 TV jetzt koppeln'; }
     }
   }
 

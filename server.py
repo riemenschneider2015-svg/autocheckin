@@ -7,6 +7,7 @@ Listens on port 8083 (target of Cloudflare Tunnel).
 Provides CORS-enabled API for GitHub Pages and proxies /fhem to local FHEM on port 8086.
 """
 
+import base64
 import binascii
 import hashlib
 import http.server
@@ -16,6 +17,8 @@ import os
 import re
 import socket
 import socketserver
+import ssl
+import struct
 import subprocess
 import threading
 import time
@@ -339,31 +342,191 @@ def discover_samsung_tv():
         return res
     return None
 
-def launch_samsung_tv_welcome(tv_ip, guest_pin="", settings=None):
-    settings = settings or {}
-    welcome_url = "https://checkin.stayinleipzig.de/tv.html"
-    if guest_pin:
-        welcome_url += "?pin=" + urllib.parse.quote(str(guest_pin))
+def is_guest_booking(entry):
+    if not isinstance(entry, dict) or not entry.get("active", True):
+        return False
+    role = str(entry.get("role", "")).strip().lower()
+    name = str(entry.get("name", "")).strip().lower()
+    if role in ("admin", "administrator", "master", "owner", "host"):
+        return False
+    if entry.get("is_master") or entry.get("is_admin"):
+        return False
+    return bool(name) and not re.match(
+        r"^(?:master(?:[\s_-]?(?:login|pin))?|admin(?:istrator)?|gastgeber)(?:$|[\s:_-])",
+        name
+    )
 
-    # 1. Try FHEM TV command if configured
-    user = settings.get("fhem_user", "admin")
-    password = settings.get("fhem_pass", "octasias")
-    import base64
-    auth_str = "{0}:{1}".format(user, password)
-    auth_header = "Basic " + base64.b64encode(auth_str.encode()).decode()
-    for fhem_cmd in ("set%20TV%20on", "set%20SamsungTV%20on"):
+def _ws_recv_exact(sock, buf, n):
+    while len(buf) < n:
+        chunk = sock.recv(max(4096, n - len(buf)))
+        if not chunk:
+            raise EOFError("WebSocket closed")
+        buf.extend(chunk)
+    out = bytes(buf[:n])
+    del buf[:n]
+    return out
+
+def _ws_send_frame(sock, opcode, payload_bytes):
+    n = len(payload_bytes)
+    first = 0x80 | (opcode & 0x0F)
+    if n < 126:
+        header = struct.pack("!BB", first, 0x80 | n)
+    elif n < 65536:
+        header = struct.pack("!BBH", first, 0x80 | 126, n)
+    else:
+        header = struct.pack("!BBQ", first, 0x80 | 127, n)
+    mask = os.urandom(4)
+    masked = bytes(bytearray(b ^ mask[i & 3] for i, b in enumerate(payload_bytes)))
+    sock.sendall(header + mask + masked)
+
+def _ws_read_text_message(sock, buf):
+    while True:
+        hdr = _ws_recv_exact(sock, buf, 2)
+        opcode = hdr[0] & 0x0F
+        is_masked = bool(hdr[1] & 0x80)
+        length = hdr[1] & 0x7F
+        if length == 126:
+            length = struct.unpack("!H", _ws_recv_exact(sock, buf, 2))[0]
+        elif length == 127:
+            length = struct.unpack("!Q", _ws_recv_exact(sock, buf, 8))[0]
+        mask = _ws_recv_exact(sock, buf, 4) if is_masked else None
+        payload = _ws_recv_exact(sock, buf, length) if length else b""
+        if mask:
+            payload = bytes(bytearray(b ^ mask[i & 3] for i, b in enumerate(payload)))
+        if opcode == 0x09:  # PING -> PONG
+            _ws_send_frame(sock, 0x0A, payload)
+            continue
+        if opcode == 0x08:  # CLOSE
+            return None
+        if opcode == 0x01:  # TEXT
+            return payload.decode("utf-8", errors="ignore")
+
+def samsung_ws_request(tv_ip, token="", app_url=None, timeout=6.0):
+    """Pure Python 3.5+ RFC 6455 WSS client for Samsung Tizen TV port 8002."""
+    if not tv_ip:
+        return False, "", "Keine TV-IP"
+    client_name = base64.b64encode(b"StayInLeipzig").decode("ascii")
+    path = "/api/v2/channels/samsung.remote.control?name={0}".format(urllib.parse.quote(client_name))
+    if token:
+        path += "&token={0}".format(urllib.parse.quote(str(token)))
+
+    ws_key = base64.b64encode(os.urandom(16)).decode("ascii")
+    req_lines = [
+        "GET {0} HTTP/1.1".format(path),
+        "Host: {0}:8002".format(tv_ip),
+        "Upgrade: websocket",
+        "Connection: Upgrade",
+        "Sec-WebSocket-Key: {0}".format(ws_key),
+        "Sec-WebSocket-Version: 13",
+        "", ""
+    ]
+    raw_sock = None
+    sock = None
+    try:
+        raw_sock = socket.create_connection((tv_ip, 8002), timeout=min(timeout, 5.0))
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        sock = ctx.wrap_socket(raw_sock, server_hostname=tv_ip)
+        sock.settimeout(timeout)
+        sock.sendall("\r\n".join(req_lines).encode("ascii"))
+
+        buf = bytearray()
+        while b"\r\n\r\n" not in buf:
+            chunk = sock.recv(4096)
+            if not chunk:
+                return False, "", "Handshake fehlgeschlagen"
+            buf.extend(chunk)
+        sep = buf.index(b"\r\n\r\n")
+        status_line = bytes(buf[:sep]).split(b"\r\n", 1)[0].decode("ascii", errors="ignore")
+        del buf[:sep + 4]
+        if "101" not in status_line:
+            return False, "", "WS abgelehnt: " + status_line
+
+        deadline = time.time() + timeout
+        connected = False
+        new_token = str(token or "")
+        while time.time() < deadline:
+            remaining = max(0.5, deadline - time.time())
+            sock.settimeout(remaining)
+            try:
+                msg_text = _ws_read_text_message(sock, buf)
+            except socket.timeout:
+                return False, new_token, "Zeitüberschreitung beim Warten auf TV-Freigabe"
+            if msg_text is None:
+                return False, new_token, "TV hat Verbindung geschlossen"
+            try:
+                msg = json.loads(msg_text)
+            except Exception:
+                continue
+            ev = msg.get("event", "")
+            if ev == "ms.channel.connect":
+                tok = (msg.get("data") or {}).get("token")
+                if tok:
+                    new_token = str(tok)
+                connected = True
+                break
+            if ev == "ms.channel.timeOut":
+                return False, new_token, "TV-Freigabe nicht rechtzeitig bestätigt"
+            if ev == "ms.channel.unauthorized":
+                # During pairing, Samsung may emit unauthorized before user accepts or if denied
+                if token:
+                    return False, "", "TV-Token abgelaufen/abgelehnt – bitte neu koppeln"
+                continue
+
+        if not connected:
+            return False, new_token, "Keine TV-Verbindung erhalten"
+
+        if app_url:
+            for app_id, action_type in (
+                ("org.tizen.browser", "NATIVE_LAUNCH"),
+                ("3202010022079", "DEEP_LINK")
+            ):
+                cmd = {
+                    "method": "ms.channel.emit",
+                    "params": {
+                        "event": "ed.apps.launch",
+                        "to": "host",
+                        "data": {
+                            "appId": app_id,
+                            "action_type": action_type,
+                            "metaTag": app_url
+                        }
+                    }
+                }
+                _ws_send_frame(sock, 0x01, json.dumps(cmd).encode("utf-8"))
+                time.sleep(1.5)
+                # Check if Browser became visible after first launch command
+                try:
+                    st_url = "http://{0}:8001/api/v2/applications/3202010022079".format(tv_ip)
+                    with urllib.request.urlopen(st_url, timeout=1.5) as resp:
+                        if json.loads(resp.read().decode("utf-8", "ignore")).get("visible"):
+                            break
+                except Exception:
+                    pass
         try:
-            furl = "http://127.0.0.1:{0}/fhem?cmd={1}&XHR=1".format(FHEM_PORT, fhem_cmd)
-            req = urllib.request.Request(furl, headers={"Authorization": auth_header})
-            urllib.request.urlopen(req, timeout=1.5).read()
+            _ws_send_frame(sock, 0x08, b"")
         except Exception:
             pass
+        return True, new_token, "OK"
+    except Exception as e:
+        return False, "", str(e)
+    finally:
+        for s in (sock, raw_sock):
+            if s is not None:
+                try:
+                    s.close()
+                except Exception:
+                    pass
+
+def launch_samsung_tv_welcome(tv_ip, guest_pin="", settings=None):
+    settings = settings or {}
+    # Clean URL without PIN: tv.html automatically polls api.php?action=tv_status every 12s
+    welcome_url = "https://checkin.stayinleipzig.de/tv.html"
 
     if not tv_ip:
         tv_ip = DEFAULT_TV_IP
-    # 2. Launch Samsung Browser (3202010022079 on 2025 GU55U7099FUXZG) via JSON metaTag
-    #    (verified live: text/plain -> 400, DIAL 8080 -> pushes browser to background)
-    json_payload = json.dumps({"metaTag": welcome_url}).encode("utf-8")
+
     browser_status_url = "http://{0}:8001/api/v2/applications/3202010022079".format(tv_ip)
 
     def browser_visible():
@@ -373,21 +536,39 @@ def launch_samsung_tv_welcome(tv_ip, guest_pin="", settings=None):
         except Exception:
             return False
 
+    # 1. Preferred: paired Samsung WSS (port 8002) -> ed.apps.launch opens welcome_url directly
+    ws_token = str(settings.get("tv_ws_token", "")).strip()
+    if ws_token:
+        ok_ws, new_tok, ws_msg = samsung_ws_request(tv_ip, token=ws_token, app_url=welcome_url, timeout=7.0)
+        if new_tok and new_tok != ws_token:
+            try:
+                d = load_data()
+                d.setdefault("settings", {})["tv_ws_token"] = new_tok
+                save_data(d)
+            except Exception:
+                pass
+        if ok_ws:
+            time.sleep(2.0)
+            if browser_visible():
+                return True, "Browser mit Direkt-URL per WebSocket gestartet"
+
+    # 2. Fallback: REST port 8001 empty POST brings Samsung Browser to foreground (opens Browser homepage)
     for attempt in range(3):
         for app_id in ("3202010022079", "org.tizen.browser"):
             try:
                 api_url = "http://{0}:8001/api/v2/applications/{1}".format(tv_ip, app_id)
-                req = urllib.request.Request(api_url, data=json_payload, method="POST")
-                req.add_header("Content-Type", "application/json; charset=utf-8")
+                req = urllib.request.Request(api_url, data=b"", method="POST")
                 with urllib.request.urlopen(req, timeout=2.0) as resp:
                     if resp.status in (200, 201):
                         break
             except Exception:
                 pass
-        time.sleep(3)
+        time.sleep(2.5)
         if browser_visible():
-            return True
-    return False
+            if ws_token:
+                return True, "Browser-Startseite via REST geöffnet (WS-Fallback)"
+            return True, "Browser-Startseite via REST geöffnet (für Direkt-URL TV einmalig im Admin koppeln)"
+    return False, "Browser konnte nicht geöffnet werden (TV evtl. noch im Standby)"
 
 def wake_and_greet_tv_async(entry, door="haustuer", manual=False):
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -395,19 +576,21 @@ def wake_and_greet_tv_async(entry, door="haustuer", manual=False):
     guest_pin = str((entry or {}).get("pin", ""))
     salutation = (entry or {}).get("salutation", "auto")
 
-    data = load_data()
-    settings = data.get("settings", {})
-    settings["tv_last_guest"] = {
-        "name": guest_name,
-        "salutation": salutation,
-        "pin": guest_pin,
-        "valid_from": (entry or {}).get("valid_from", ""),
-        "valid_until": (entry or {}).get("valid_until", ""),
-        "woke_at": now_str,
-        "door": door
-    }
-    data["settings"] = settings
-    save_data(data)
+    # Never overwrite tv_last_guest with Admin / Master Falko entries
+    if is_guest_booking(entry) or (manual and not re.match(r"^(?:master|admin)", str(guest_name).strip(), re.I)):
+        data = load_data()
+        settings = data.get("settings", {})
+        settings["tv_last_guest"] = {
+            "name": guest_name,
+            "salutation": salutation,
+            "pin": guest_pin,
+            "valid_from": (entry or {}).get("valid_from", ""),
+            "valid_until": (entry or {}).get("valid_until", ""),
+            "woke_at": now_str,
+            "door": door
+        }
+        data["settings"] = settings
+        save_data(data)
 
     def bg_task():
         try:
@@ -431,14 +614,17 @@ def wake_and_greet_tv_async(entry, door="haustuer", manual=False):
                     if ok_w and wol_msg == "Wake-on-LAN gesendet":
                         wol_msg = msg_w
 
-            # Wait briefly for TV boot then launch Browser (3202010022079)
-            time.sleep(3)
-            disc = probe_samsung_tv_ip(tv_ip, timeout=2.0)
+            # Wait dynamically until TV finishes booting & answers on port 8001 (up to ~24s)
+            disc = None
+            for _ in range(12):
+                time.sleep(2.0)
+                disc = probe_samsung_tv_ip(tv_ip, timeout=1.5)
+                if disc:
+                    break
             if not disc:
                 disc = discover_samsung_tv()
             if disc and disc.get("ip"):
                 tv_ip = disc["ip"]
-                # Re-read fresh data right before saving (avoid overwriting PIN changes made meanwhile)
                 d = load_data()
                 st = d.get("settings", {})
                 st["tv_ip"] = tv_ip
@@ -448,11 +634,12 @@ def wake_and_greet_tv_async(entry, door="haustuer", manual=False):
                     st["tv_name"] = disc["name"]
                 d["settings"] = st
                 save_data(d)
+                time.sleep(2.0)  # Let Tizen app launcher finish initializing after Wi-Fi comes up
 
-            launch_samsung_tv_welcome(tv_ip, guest_pin=guest_pin, settings=st)
-            trig = "Manuell (Admin)" if manual else "Haustür Check-in"
-            log_access("127.0.0.1", guest_pin or "TV", guest_name, "tv", True,
-                       "Smart-TV Wake-on-LAN ({0}): {1}".format(trig, wol_msg))
+            ok_launch, launch_msg = launch_samsung_tv_welcome(tv_ip, guest_pin=guest_pin, settings=st)
+            trig = "Manuell (Admin)" if manual else "Erster Gast-Check-in"
+            log_access("127.0.0.1", guest_pin or "TV", guest_name, "tv", ok_launch,
+                       "Smart-TV ({0}): {1} | {2}".format(trig, wol_msg, launch_msg))
         except Exception as e:
             log_access("127.0.0.1", guest_pin or "TV", guest_name, "tv", False,
                        "Smart-TV Wake-Fehler: " + str(e))
@@ -632,6 +819,8 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
                 self.handle_admin_delete(payload)
             elif action == "admin_wake_tv":
                 self.handle_admin_wake_tv(payload)
+            elif action == "admin_pair_tv":
+                self.handle_admin_pair_tv(payload)
             elif action == "admin_discover_tv":
                 self.handle_admin_discover_tv(payload)
             elif action == "admin_tv_settings":
@@ -789,25 +978,36 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             directions = ("Bitte immer kräftig gegen die Haustür drücken, wenn es summt! Danach bis ins Dachgeschoss laufen (Tür in der Mitte mit dem grauen Willkommen-Schild)."
                           if door == "haustuer" else "Bitte immer kräftig gegen die Wohnungstür drücken, wenn es summt. Herzlich Willkommen!")
             
-            # Record check-in timestamp on first successful door open
+            # Record check-in timestamp on first successful door open (match exact booking)
             now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             is_first = not entry.get("checked_in_at")
-            if is_first:
+            is_guest = is_guest_booking(entry)
+            already_woken = bool(entry.get("tv_woken_at") or entry.get("checked_in_at"))
+            should_wake_tv = is_guest and is_first and (not already_woken) and (settings.get("tv_auto_wake", True) is not False)
+
+            if is_first or should_wake_tv:
                 data = load_data()
+                target_bid = entry.get("booking_id")
                 for p in data.get("pins", []):
-                    if p.get("pin") == pin:
-                        p["checked_in_at"] = now_str
-                        p["first_door"] = door_name
+                    matched = (target_bid and p.get("booking_id") == target_bid) or (
+                        str(p.get("pin", "")).strip() == pin and p.get("valid_from") == entry.get("valid_from")
+                    )
+                    if matched:
+                        if is_first:
+                            p["checked_in_at"] = now_str
+                            p["first_door"] = door_name
+                        if should_wake_tv:
+                            p["tv_woken_at"] = now_str
                         break
                 save_data(data)
 
             log_msg = "{0} geöffnet".format(door_name) + (" (Erster Check-in)" if is_first else "")
             log_access(ip, pin, entry.get("name", "Gast"), door, True, log_msg)
 
-            # Auto Wake-on-LAN & TV Welcome when guest opens Haustür (or on first check-in)
-            # Must NEVER break the guest check-in response -> fully guarded
+            # Auto Wake-on-LAN & TV Welcome ONLY ONCE per guest booking on first check-in
+            # Never wakes on repeat door opens, never wakes on Master/Admin PIN, and never breaks check-in
             try:
-                if (door == "haustuer" or is_first) and settings.get("tv_auto_wake", True) is not False:
+                if should_wake_tv:
                     wake_and_greet_tv_async(entry, door=door, manual=False)
             except Exception as tv_err:
                 try:
@@ -1288,20 +1488,6 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
         data = load_data()
         settings = data.get("settings", {})
         pins = data.get("pins", [])
-        def is_guest_booking(entry):
-            if not isinstance(entry, dict) or not entry.get("active", True):
-                return False
-            role = str(entry.get("role", "")).strip().lower()
-            name = str(entry.get("name", "")).strip().lower()
-            if role in ("admin", "administrator", "master", "owner", "host"):
-                return False
-            if entry.get("is_master") or entry.get("is_admin"):
-                return False
-            return bool(name) and not re.match(
-                r"^(?:master(?:[\s_-]?(?:login|pin))?|admin(?:istrator)?|gastgeber)(?:$|[\s:_-])",
-                name
-            )
-
         guest_pins = [p for p in pins if is_guest_booking(p)]
 
         now = datetime.now()
@@ -1447,6 +1633,48 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             "tv_ip": settings.get("tv_ip", DEFAULT_TV_IP),
             "tv_mac": settings.get("tv_mac", DEFAULT_TV_MACS[0])
         })
+
+    def handle_admin_pair_tv(self, payload):
+        admin_pin = str(payload.get("admin_pin", "")).strip()
+        if admin_pin not in ("04157", "octasias"):
+            self.send_json({"success": False, "error": "Nicht autorisiert"}, code=403)
+            return
+        data = load_data()
+        settings = data.get("settings", {})
+        tv_ip = str(payload.get("tv_ip") or settings.get("tv_ip") or DEFAULT_TV_IP).strip()
+        existing_token = str(settings.get("tv_ws_token", "")).strip()
+        if payload.get("reset"):
+            existing_token = ""
+        ok, new_tok, msg = samsung_ws_request(
+            tv_ip,
+            token=existing_token,
+            app_url="https://checkin.stayinleipzig.de/tv.html",
+            timeout=25.0
+        )
+        if ok and new_tok:
+            d = load_data()
+            st = d.setdefault("settings", {})
+            st["tv_ip"] = tv_ip
+            st["tv_ws_token"] = new_tok
+            save_data(d)
+            log_access("127.0.0.1", "TV", "Admin", "tv", True, "Samsung TV WebSocket-Token gekoppelt & tv.html gestartet")
+            self.send_json({
+                "success": True,
+                "paired": True,
+                "message": "Samsung TV erfolgreich gekoppelt! Startseite tv.html wurde direkt geöffnet."
+            })
+        elif ok:
+            self.send_json({
+                "success": True,
+                "paired": bool(existing_token),
+                "message": "TV-Verbindung OK, Startseite tv.html gestartet."
+            })
+        else:
+            self.send_json({
+                "success": False,
+                "paired": False,
+                "error": "Kopplung fehlgeschlagen ({0}). Bitte TV einschalten, Knopf drücken und auf dem TV 'Zulassen' bestätigen.".format(msg)
+            })
 
     def handle_tv_launch_app(self, payload):
         app_id = str(payload.get("app_id", "")).strip()
