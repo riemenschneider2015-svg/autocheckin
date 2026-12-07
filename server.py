@@ -356,6 +356,109 @@ def is_guest_booking(entry):
         name
     )
 
+_GENDER_DETECTOR = None
+_GENDER_DETECTOR_TRIED = False
+
+def get_gender_detector():
+    global _GENDER_DETECTOR, _GENDER_DETECTOR_TRIED
+    if not _GENDER_DETECTOR_TRIED:
+        _GENDER_DETECTOR_TRIED = True
+        try:
+            import gender_guesser.detector as gd
+            _GENDER_DETECTOR = gd.Detector(case_sensitive=False)
+        except Exception:
+            _GENDER_DETECTOR = None
+    return _GENDER_DETECTOR
+
+def resolve_guest_salutation(raw_name, manual_salutation="auto"):
+    """Resolve ('herr'|'frau'|'firma'|'familie'|'neutral', clean_full_name, source) using offline gender-guesser."""
+    name = re.sub(r"\s+", " ", str(raw_name or "").strip())
+    if not name:
+        return "neutral", "", "empty"
+
+    # Strip explicit leading salutation if already typed into the name field
+    prefix_sal = None
+    clean = name
+    prefix_patterns = (
+        ("herr", r"^(?:herr|hr\.?|mr\.?)\s+(.+)$"),
+        ("frau", r"^(?:frau|fr\.?|mrs\.?|ms\.?)\s+(.+)$"),
+        ("familie", r"^(?:familie|fam\.?)\s+(.+)$"),
+        ("firma", r"^(?:firma|fa\.?)\s+(.+)$"),
+    )
+    for sal_key, pat in prefix_patterns:
+        m = re.match(pat, name, re.I)
+        if m:
+            prefix_sal = sal_key
+            clean = m.group(1).strip()
+            break
+
+    man = str(manual_salutation or "auto").strip().lower()
+    if man in ("herr", "frau", "firma", "familie", "neutral"):
+        return man, clean, "manual"
+
+    if prefix_sal:
+        return prefix_sal, clean, "prefix"
+
+    # Company / business detection
+    if re.search(
+        r"\b(?:gmbh|ug|ag|kg|ohg|gbr|e\.v\.|e\.k\.|ltd\.?|llc|inc\.?|corp\.?|s\.a\.|s\.l\.|srl|b\.v\.|"
+        r"sp\.\s*z\s*o\.o\.|bau|montage|service|transport|logistik|technik|consulting|studio|team|elektro|sanitär)\b",
+        clean,
+        re.I
+    ):
+        return "firma", clean, "company"
+
+    # Couples / multiple guests (e.g. "Max & Anna Müller", "Anna und Peter")
+    if re.search(r"(?:\s+(?:&|\+|und|and|/)\s+)", clean, re.I):
+        return "neutral", clean, "multi"
+
+    # Strip academic titles only for first-name lookup (keep them in displayed full name!)
+    lookup_str = re.sub(r"^(?:(?:prof\.?|dr\.?|dipl\.-ing\.?|ing\.?|mag\.?)\s+)+", "", clean, flags=re.I).strip()
+    tokens = [re.sub(r"[^A-Za-zÀ-ÖØ-öø-ÿĀ-žА-яЁёІіЇїЄєҐґ-]", "", t) for t in lookup_str.split()]
+    tokens = [t for t in tokens if len(t) >= 2]
+
+    # Single-word names are usually surnames (e.g. "Strangfeld", "Sonne") -> avoid guessing Herr/Frau
+    if len(tokens) < 2:
+        return "neutral", clean, "single_word"
+
+    det = get_gender_detector()
+    if det is None:
+        return "neutral", clean, "no_detector"
+
+    # Try first name (and sub-part if hyphenated like Hans-Peter / Anna-Lena), then middle name if 3+ words
+    candidates = [tokens[0]]
+    if "-" in tokens[0]:
+        candidates.extend([part for part in tokens[0].split("-") if len(part) >= 2])
+    if len(tokens) >= 3:
+        candidates.append(tokens[1])
+
+    for cand in candidates:
+        g_de = det.get_gender(cand, "germany")
+        if g_de in ("female", "mostly_female"):
+            return "frau", clean, "gender-guesser"
+        if g_de in ("male", "mostly_male"):
+            return "herr", clean, "gender-guesser"
+        g_intl = det.get_gender(cand)
+        if g_intl in ("female", "mostly_female"):
+            return "frau", clean, "gender-guesser"
+        if g_intl in ("male", "mostly_male"):
+            return "herr", clean, "gender-guesser"
+
+    return "neutral", clean, "unknown"
+
+def format_german_greeting(salutation_key, clean_name):
+    if not clean_name:
+        return "Willkommen in Leipzig"
+    if salutation_key == "herr":
+        return "Hallo Herr " + clean_name
+    if salutation_key == "frau":
+        return "Hallo Frau " + clean_name
+    if salutation_key == "firma":
+        return "Hallo Firma " + clean_name
+    if salutation_key == "familie":
+        return "Hallo Familie " + clean_name
+    return "Hallo " + clean_name
+
 def _ws_recv_exact(sock, buf, n):
     while len(buf) < n:
         chunk = sock.recv(max(4096, n - len(buf)))
@@ -1543,14 +1646,20 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
 
         # Public endpoint: never expose PIN, booking id or other private data
         if chosen:
+            sal_key, clean_name, sal_src = resolve_guest_salutation(
+                chosen.get("name", "Liebe Gäste"),
+                chosen.get("salutation", "auto")
+            )
             public_guest = {
-                "name": chosen.get("name", "Liebe Gäste"),
-                "salutation": chosen.get("salutation", "auto"),
+                "name": clean_name or chosen.get("name", "Liebe Gäste"),
+                "salutation": sal_key,
+                "salutation_source": sal_src,
+                "greeting_de": format_german_greeting(sal_key, clean_name),
                 "valid_from": chosen.get("valid_from", ""),
                 "valid_until": chosen.get("valid_until", "")
             }
         else:
-            public_guest = {"name": "Liebe Gäste", "salutation": "auto"}
+            public_guest = {"name": "Liebe Gäste", "salutation": "neutral", "greeting_de": ""}
 
         self.send_json({
             "success": True,

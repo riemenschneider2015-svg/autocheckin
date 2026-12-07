@@ -1760,7 +1760,42 @@
     if (!name || /^(?:admin(?:istrator)?|master(?:login|pin)?|owner|gastgeber)$/i.test(role) ||
         /^(?:master(?:[\s_-]?(?:login|pin))?|admin(?:istrator)?|gastgeber)(?:$|[\s:_-])/i.test(name) ||
         /^(?:gast|liebe gäste)$/i.test(name)) return null;
-    return { name, valid_from: guest.valid_from, valid_until: guest.valid_until };
+    const sal = guest && typeof guest.salutation === 'string' ? guest.salutation.trim().toLowerCase() : 'neutral';
+    return {
+      name,
+      salutation: sal || 'neutral',
+      greeting_de: guest && typeof guest.greeting_de === 'string' ? guest.greeting_de.trim() : '',
+      valid_from: guest.valid_from,
+      valid_until: guest.valid_until
+    };
+  }
+  function formatGuestGreetingLine(guest, lang) {
+    if (!guest || !guest.name) return '';
+    const name = guest.name;
+    const sal = guest.salutation || 'neutral';
+    if (lang === 'de') {
+      if (guest.greeting_de) return guest.greeting_de;
+      if (sal === 'herr') return 'Hallo Herr ' + name;
+      if (sal === 'frau') return 'Hallo Frau ' + name;
+      if (sal === 'firma') return 'Hallo Firma ' + name;
+      if (sal === 'familie') return 'Hallo Familie ' + name;
+      return 'Hallo ' + name;
+    }
+    const map = {
+      en: { herr: 'Hello Mr. ', frau: 'Hello Ms. ', firma: 'Hello ', familie: 'Hello ', neutral: 'Hello ' },
+      fr: { herr: 'Bonjour M. ', frau: 'Bonjour Mme ', firma: 'Bonjour ', familie: 'Bonjour famille ', neutral: 'Bonjour ' },
+      es: { herr: 'Hola Sr. ', frau: 'Hola Sra. ', firma: 'Hola ', familie: 'Hola familia ', neutral: 'Hola ' },
+      it: { herr: 'Ciao Sig. ', frau: 'Ciao Sig.ra ', firma: 'Ciao ', familie: 'Ciao famiglia ', neutral: 'Ciao ' },
+      pt: { herr: 'Olá Sr. ', frau: 'Olá Sra. ', firma: 'Olá ', familie: 'Olá família ', neutral: 'Olá ' },
+      pl: { herr: 'Dzień dobry, Panie ', frau: 'Dzień dobry, Pani ', firma: 'Dzień dobry, ', familie: 'Dzień dobry, ', neutral: 'Dzień dobry, ' },
+      uk: { herr: 'Вітаємо, пане ', frau: 'Вітаємо, пані ', firma: 'Вітаємо, ', familie: 'Вітаємо, ', neutral: 'Вітаємо, ' },
+      ru: { herr: 'Здравствуйте, ', frau: 'Здравствуйте, ', firma: 'Здравствуйте, ', familie: 'Здравствуйте, ', neutral: 'Здравствуйте, ' },
+      tr: { herr: 'Merhaba, ', frau: 'Merhaba, ', firma: 'Merhaba, ', familie: 'Merhaba, ', neutral: 'Merhaba, ' },
+      ro: { herr: 'Bună ziua, domnul ', frau: 'Bună ziua, doamna ', firma: 'Bună ziua, ', familie: 'Bună ziua, ', neutral: 'Bună ziua, ' },
+      ar: { herr: 'مرحباً ', frau: 'مرحباً ', firma: 'مرحباً ', familie: 'مرحباً ', neutral: 'مرحباً ' }
+    };
+    const prefixes = map[lang] || map.en;
+    return (prefixes[sal] || prefixes.neutral) + name;
   }
   function renderGuestGreeting() {
     const strings = translations[currentLang];
@@ -1768,7 +1803,7 @@
     const message = welcomeMessages[currentLang] || strings[2];
     const greeting = document.getElementById('welcomeGuest');
     greeting.hidden = !currentGuest;
-    greeting.textContent = currentGuest ? currentGuest.name : '';
+    greeting.textContent = currentGuest ? formatGuestGreetingLine(currentGuest, currentLang) : '';
     document.getElementById('welcomeSubtext').textContent = message;
     const period = document.getElementById('stayPeriodText');
     const from = new Date(currentGuest && currentGuest.valid_from || '');
