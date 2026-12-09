@@ -142,4 +142,20 @@ LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
 STATUS:CONFIRMED
 TRANSP:OPAQUE
 END:VEVENT
+BEGIN:VEVENT
+UID:MANUAL-1796839295863-614@stayinleipzig.de
+DTSTAMP:20261209T180136Z
+LAST-MODIFIED:20261209T180136Z
+SEQUENCE:0
+DTSTART;TZID=Europe/Berlin:20261230T120000
+DTEND;TZID=Europe/Berlin:20270102T110000
+SUMMARY:🏠 Tim Krüger (3 Nächte · 30.12. 12:00 – 02.01. 11:00)
+DESCRIPTION:Gast: Tim Krüger\nAufenthalt: 3 Nächte\nStart (Anreise): 30.1
+ 2.2026 12:00 Uhr\nEnde (Abreise): 02.01.2027 11:00 Uhr\nStatus: Reserviert
+  (noch nicht eingecheckt)\nWohnung: Mechlerstraße 10\, Dachgeschoss Mitte
+ \, 04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
+LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
 END:VCALENDAR
