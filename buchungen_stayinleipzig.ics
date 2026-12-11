@@ -158,4 +158,21 @@ LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
 STATUS:CONFIRMED
 TRANSP:OPAQUE
 END:VEVENT
+BEGIN:VEVENT
+UID:MANUAL-1796901415828-438@stayinleipzig.de
+DTSTAMP:20261210T111656Z
+LAST-MODIFIED:20261210T111656Z
+SEQUENCE:0
+DTSTART;TZID=Europe/Berlin:20261210T121900
+DTEND;TZID=Europe/Berlin:20261216T110000
+SUMMARY:🏠 Oliver Bonilla (6 Nächte · 10.12. 12:19 – 16.12. 11:00) 
+ ✅
+DESCRIPTION:Gast: Oliver Bonilla\nAufenthalt: 6 Nächte\nStart (Anreise): 1
+ 0.12.2026 12:19 Uhr\nEnde (Abreise): 16.12.2026 11:00 Uhr\nStatus: Eingech
+ eckt am 10.12.2026 um 15:45 Uhr\nWohnung: Mechlerstraße 10\, Dachgeschoss
+  Mitte\, 04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
+LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
 END:VCALENDAR
