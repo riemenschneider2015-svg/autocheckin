@@ -8,14 +8,13 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Gastgeber">
   <meta name="theme-color" content="#0f172a">
-  <title>Gastgeber & Verbrauch – StayInLeipzig Mechlerstr. 10</title>
+  <title>Gastgeber & Monatsverbrauch – StayInLeipzig Mechlerstr. 10</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #0f172a;
       --card: rgba(30, 41, 59, 0.88);
-      --card-solid: #1e293b;
       --border: rgba(255, 255, 255, 0.1);
       --text: #f8fafc;
       --muted: #94a3b8;
@@ -24,7 +23,6 @@
       --amber: #f59e0b;
       --red: #ef4444;
       --purple: #a78bfa;
-      --cyan: #06b6d4;
       --orange: #fb923c;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
@@ -37,9 +35,8 @@
       min-height: 100vh;
     }
     body { padding: 18px 14px 48px; }
-    .wrapper { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .wrapper { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 
-    /* Card */
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -59,7 +56,6 @@
       margin-bottom: 14px;
     }
 
-    /* Header */
     .header {
       display: flex;
       justify-content: space-between;
@@ -74,6 +70,34 @@
     .header h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
     .header p { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
     .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* Tabs */
+    .tab-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      padding: 6px;
+      border-radius: 14px;
+    }
+    .tab-btn {
+      flex: 1 1 200px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(14, 165, 233, 0.3);
+    }
 
     /* Buttons */
     .btn {
@@ -97,19 +121,19 @@
     .btn-sm { padding: 7px 12px; font-size: 12.5px; border-radius: 8px; }
     .btn-secondary { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); color: #e2e8f0; }
     .btn-green { background: linear-gradient(135deg, #16a34a, #15803d); color: #fff; }
+    .btn-teal { background: linear-gradient(135deg, #0d9488, #0f766e); color: #fff; }
     .btn-amber { background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.4); color: #fde68a; }
     .btn-danger { background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; }
 
-    /* Login */
     #loginCard { max-width: 420px; margin: 48px auto; }
     .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; min-width: 0; }
     .form-group label { font-size: 12px; font-weight: 600; color: #cbd5e1; }
-    input[type="text"], input[type="password"], input[type="number"], select, textarea {
+    input[type="text"], input[type="password"], input[type="month"], select, textarea {
       width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
       border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(15, 23, 42, 0.75);
+      background: rgba(15, 23, 42, 0.78);
       color: var(--text);
       font-size: 15px;
       outline: none;
@@ -131,9 +155,23 @@
       flex-direction: column;
       gap: 5px;
     }
-    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
     .kpi-val { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
     .kpi-sub { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+
+    /* Live GigaCube strip */
+    .gigacube-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(139, 92, 246, 0.12);
+      border: 1px solid rgba(167, 139, 250, 0.3);
+      font-size: 13px;
+    }
 
     /* Filter Pills */
     .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -160,7 +198,7 @@
     .chart-track { width: 100%; height: 10px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; }
     .chart-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
 
-    /* Stay Cards */
+    /* Cards list */
     .stays-grid { display: flex; flex-direction: column; gap: 12px; }
     .stay-card {
       background: rgba(15, 23, 42, 0.65);
@@ -171,12 +209,12 @@
       flex-direction: column;
       gap: 12px;
     }
-    .stay-card.status-active { border-left: 4px solid var(--green); }
+    .stay-card.status-active, .stay-card.month-filled { border-left: 4px solid var(--green); }
     .stay-card.status-completed { border-left: 4px solid #64748b; }
-    .stay-card.status-planned { border-left: 4px solid var(--primary); }
+    .stay-card.status-planned, .stay-card.month-open { border-left: 4px solid var(--primary); }
 
     .stay-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
-    .stay-name { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .stay-name { font-size: 16.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .stay-dates { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
     .badge {
       display: inline-flex; align-items: center; gap: 4px;
@@ -186,6 +224,16 @@
     .badge-completed { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
     .badge-planned { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
     .badge-live { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); }
+
+    .guest-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .guest-chip {
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: #e2e8f0;
+    }
 
     .metrics-row {
       display: grid;
@@ -202,7 +250,7 @@
       gap: 3px;
     }
     .metric-lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
-    .metric-val { font-size: 15px; font-weight: 700; }
+    .metric-val { font-size: 15.5px; font-weight: 700; }
     .metric-detail { font-size: 11px; color: #94a3b8; }
 
     .stay-foot {
@@ -235,7 +283,7 @@
       background: #1e293b;
       border: 1px solid rgba(255, 255, 255, 0.15);
       border-radius: 18px;
-      width: 100%; max-width: 640px;
+      width: 100%; max-width: 620px;
       max-height: 92vh; overflow-y: auto;
       padding: 20px;
       margin: auto;
@@ -266,7 +314,6 @@
     }
     .modal-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 
-    /* Toast */
     #toast {
       position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
       background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.5); color: #f8fafc;
@@ -295,7 +342,7 @@
   <!-- Login Card -->
   <div id="loginCard" class="card">
     <h2 style="margin-bottom: 6px;">🏠 Gastgeber-Bereich</h2>
-    <p style="color: var(--muted); font-size: 13px; margin-bottom: 16px;">Verbrauch pro Gast (Wasser, Wärme, WLAN) & Nebenkosten-Auswertung</p>
+    <p style="color: var(--muted); font-size: 13px; margin-bottom: 16px;">Monatsverbrauch (araApp / UVI), Nebenkosten & GigaCube-WLAN</p>
     <div class="form-group">
       <label for="adminPasswordInput">Master-PIN / Admin-Passwort</label>
       <input type="password" id="adminPasswordInput" placeholder="Admin-PIN eingeben" onkeyup="if(event.key==='Enter') doLogin()">
@@ -304,73 +351,195 @@
   </div>
 
   <!-- Main Host Dashboard -->
-  <div id="mainApp" style="display: none; flex-direction: column; gap: 18px;">
+  <div id="mainApp" style="display: none; flex-direction: column; gap: 16px;">
     <header class="header">
       <div>
         <h1>🏠 Gastgeber-Bereich – Verbrauch & Nebenkosten</h1>
-        <p>Mechlerstraße 10 Leipzig · Kaltwasser, Warmwasser, Wärme & GigaCube-WLAN je Gast</p>
+        <p>Mechlerstraße 10 Leipzig · Monatswerte aus araApp (UVI) + Belegung + GigaCube-WLAN</p>
       </div>
       <div class="header-actions">
+        <a href="https://ara-app.eu/uvi?tenant-unit-id=3iNXLlpI" target="_blank" rel="noopener" class="btn btn-sm btn-teal" title="araApp UVI-Portal für Wasser & Wärme öffnen">📱 araApp (UVI)</a>
         <a href="admin.html" class="btn btn-sm btn-secondary">🔑 Admin / PINs</a>
         <button class="btn btn-sm btn-secondary" onclick="openTariffsModal()">⚙️ Tarife</button>
         <button class="btn btn-sm btn-green" onclick="exportCsv()">📥 Excel / CSV</button>
-        <button class="btn btn-sm btn-secondary" onclick="loadHostDashboard()">🔄 Aktualisieren</button>
+        <button class="btn btn-sm btn-secondary" onclick="loadHostDashboard()">🔄</button>
         <button class="btn btn-sm btn-danger" onclick="logout()">Abmelden</button>
       </div>
     </header>
 
-    <!-- KPI Cards -->
-    <section class="kpi-grid">
-      <div class="kpi-card">
-        <div class="kpi-label">💧 Wasser gesamt (Kalt + Warm)</div>
-        <div class="kpi-val" style="color: #38bdf8;" id="kpiWater">–</div>
-        <div class="kpi-sub" id="kpiWaterSub">Noch keine Zählerstände</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">🔥 Wärme / Heizung</div>
-        <div class="kpi-val" style="color: #fb923c;" id="kpiHeat">–</div>
-        <div class="kpi-sub" id="kpiHeatSub">Noch keine Zählerstände</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">📶 WLAN / GigaCube Live</div>
-        <div class="kpi-val" style="color: #a78bfa;" id="kpiInternet">–</div>
-        <div class="kpi-sub" id="kpiInternetSub">Lade GigaCube-Stand…</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">💶 Nebenkosten (gemessen)</div>
-        <div class="kpi-val" style="color: #4ade80;" id="kpiCost">–</div>
-        <div class="kpi-sub" id="kpiCostSub">Basis: aktuelle Tarife</div>
-      </div>
-    </section>
+    <!-- Live GigaCube Status Bar -->
+    <div class="gigacube-strip" id="gigacubeStrip">
+      <span>📶 <b>GigaCube Live:</b> <span id="gcLiveText">Lade Router-Daten…</span></span>
+      <span style="font-size: 12px; color: var(--muted);" id="gcLiveUpdated"></span>
+    </div>
 
-    <!-- Visual Comparison Card -->
-    <section class="card" id="chartCard" style="display: none;">
-      <div class="card-title">
-        <span>📊 Vergleich: Nebenkosten pro Nacht je Gast</span>
-        <span style="font-size: 12px; color: var(--muted);" id="chartHint">Grün = normal · Gelb/Rot = erhöhter Verbrauch</span>
-      </div>
-      <div class="chart-list" id="chartList"></div>
-    </section>
+    <!-- Navigation Tabs -->
+    <div class="tab-bar">
+      <button class="tab-btn active" id="tabBtnMonths" onclick="switchTab('months')">📅 Monats-Übersicht (UVI / araApp)</button>
+      <button class="tab-btn" id="tabBtnStays" onclick="switchTab('stays')">👤 Einzelgäste & Live-WLAN</button>
+    </div>
 
-    <!-- Stays & Meter Readings -->
-    <section class="card">
-      <div class="card-title">
-        <span>📋 Verbrauch pro Gast & Zählerstände</span>
-        <div class="filter-bar">
-          <button class="pill active" data-filter="all" onclick="setFilter('all', this)">Alle</button>
-          <button class="pill" data-filter="active" onclick="setFilter('active', this)">🟢 Aktiv</button>
-          <button class="pill" data-filter="completed" onclick="setFilter('completed', this)">✅ Abgeschlossen</button>
-          <button class="pill" data-filter="planned" onclick="setFilter('planned', this)">📅 Geplant</button>
+    <!-- ==================== TAB 1: MONTHLY UVI VIEW ==================== -->
+    <div id="tabMonths" style="display: flex; flex-direction: column; gap: 16px;">
+      <!-- Monthly KPI Cards -->
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">💧 Kaltwasser (erfasste Monate)</div>
+          <div class="kpi-val" style="color: #38bdf8;" id="mKpiCold">–</div>
+          <div class="kpi-sub" id="mKpiColdSub">Tarif: 4,80 €/m³</div>
         </div>
-      </div>
-      <div class="stays-grid" id="staysGrid">
-        <p style="color: var(--muted); font-size: 14px;">Lade Buchungen & Verbrauchsdaten…</p>
-      </div>
-    </section>
+        <div class="kpi-card">
+          <div class="kpi-label" id="mKpiWarmLbl">♨️ Warmwasser</div>
+          <div class="kpi-val" style="color: #f472b6;" id="mKpiWarm">–</div>
+          <div class="kpi-sub" id="mKpiWarmSub">Tarif: 0,16 €/kWh</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">🔥 Wärme / Heizung</div>
+          <div class="kpi-val" style="color: #fb923c;" id="mKpiHeat">–</div>
+          <div class="kpi-sub" id="mKpiHeatSub">Tarif: 0,16 €/kWh</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">💶 Nebenkosten & Ø / Nacht</div>
+          <div class="kpi-val" style="color: #4ade80;" id="mKpiCost">–</div>
+          <div class="kpi-sub" id="mKpiCostSub">Noch kein Monat erfasst</div>
+        </div>
+      </section>
+
+      <!-- Monthly Comparison Chart -->
+      <section class="card" id="monthChartCard" style="display: none;">
+        <div class="card-title">
+          <span>📊 Monatsvergleich: Nebenkosten & Verbrauch</span>
+          <span style="font-size: 12px; color: var(--muted);">Balken = monatliche Gesamtkosten · inkl. Schnitt pro Gastnacht</span>
+        </div>
+        <div class="chart-list" id="monthChartList"></div>
+      </section>
+
+      <!-- Monthly Cards -->
+      <section class="card">
+        <div class="card-title">
+          <span>📅 Monate (UVI-Werte aus araApp + Gäste-Belegung)</span>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn btn-sm" onclick="openMonthModal('')">➕ Anderen Monat erfassen</button>
+          </div>
+        </div>
+        <p style="font-size: 12.5px; color: var(--muted); margin-bottom: 14px; line-height: 1.45;">
+          Sobald neue Monatswerte in der <b>araApp</b> erscheinen, tippst du hier einfach Kaltwasser, Warmwasser & Wärme ein. Die belegten Gastnächte (auch monatsübergreifend) und die Kosten pro Nacht werden automatisch aus deinen Buchungen berechnet.
+        </p>
+        <div class="stays-grid" id="monthsGrid">
+          <p style="color: var(--muted); font-size: 14px;">Lade Monatsdaten…</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 2: INDIVIDUAL GUESTS ==================== -->
+    <div id="tabStays" style="display: none; flex-direction: column; gap: 16px;">
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">💧 Kaltwasser (Einzelgäste)</div>
+          <div class="kpi-val" style="color: #38bdf8;" id="kpiWater">–</div>
+          <div class="kpi-sub" id="kpiWaterSub">Noch keine Einzel-Ablesung</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">🔥 Wärme (Einzelgäste)</div>
+          <div class="kpi-val" style="color: #fb923c;" id="kpiHeat">–</div>
+          <div class="kpi-sub" id="kpiHeatSub">Noch keine Einzel-Ablesung</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">📶 WLAN (Einzelgäste)</div>
+          <div class="kpi-val" style="color: #a78bfa;" id="kpiInternet">–</div>
+          <div class="kpi-sub" id="kpiInternetSub">Automatisch beim 1. Check-in erfasst</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">💶 Nebenkosten (Einzelgäste)</div>
+          <div class="kpi-val" style="color: #4ade80;" id="kpiCost">–</div>
+          <div class="kpi-sub" id="kpiCostSub">Basis: aktuelle Tarife</div>
+        </div>
+      </section>
+
+      <section class="card" id="chartCard" style="display: none;">
+        <div class="card-title">
+          <span>📊 Einzelgäste: Nebenkosten pro Nacht</span>
+        </div>
+        <div class="chart-list" id="chartList"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">
+          <span>📋 Aufenthalte (optional für direkte Zählerablesung & GigaCube-GB)</span>
+          <div class="filter-bar">
+            <button class="pill active" data-filter="all" onclick="setFilter('all', this)">Alle</button>
+            <button class="pill" data-filter="active" onclick="setFilter('active', this)">🟢 Aktiv</button>
+            <button class="pill" data-filter="completed" onclick="setFilter('completed', this)">✅ Abgeschlossen</button>
+            <button class="pill" data-filter="planned" onclick="setFilter('planned', this)">📅 Geplant</button>
+          </div>
+        </div>
+        <div class="stays-grid" id="staysGrid"></div>
+      </section>
+    </div>
   </div>
 </div>
 
-<!-- Reading Entry Modal -->
+<!-- Month UVI Modal -->
+<div class="modal-backdrop" id="monthModal" onclick="if(event.target===this) closeMonthModal()">
+  <div class="modal-box" style="max-width: 540px;">
+    <div class="modal-head">
+      <div>
+        <h3 id="monthModalTitle" style="font-size: 17px;">📅 Monatsverbrauch (araApp / UVI)</h3>
+        <div id="monthModalSub" style="font-size: 12.5px; color: var(--muted); margin-top: 2px;">Werte 1:1 aus araApp übernehmen</div>
+      </div>
+      <button class="modal-close" onclick="closeMonthModal()">✕</button>
+    </div>
+
+    <div class="form-group">
+      <label for="mMonthInput">Monat (JJJJ-MM)</label>
+      <input type="month" id="mMonthInput" onchange="updateMonthPreview()">
+    </div>
+
+    <div class="meter-section">
+      <div class="meter-section-head">
+        <span style="color: #38bdf8;">📊 Monatswerte aus araApp (UVI)</span>
+        <a href="https://ara-app.eu/uvi?tenant-unit-id=3iNXLlpI" target="_blank" rel="noopener" class="btn btn-sm btn-teal">📱 araApp öffnen</a>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="mCold">💧 Kaltwasser (m³)</label>
+          <input type="text" inputmode="decimal" id="mCold" placeholder="z. B. 2,98" oninput="updateMonthPreview()">
+        </div>
+        <div class="form-group">
+          <label for="mWarm" id="lblMWarm">♨️ Warmwasser (kWh)</label>
+          <input type="text" inputmode="decimal" id="mWarm" placeholder="z. B. 99" oninput="updateMonthPreview()">
+        </div>
+        <div class="form-group">
+          <label for="mHeat" id="lblMHeat">🔥 Wärme / Heizung (kWh)</label>
+          <input type="text" inputmode="decimal" id="mHeat" placeholder="z. B. 494" oninput="updateMonthPreview()">
+        </div>
+        <div class="form-group">
+          <label for="mNet">📶 WLAN im Monat (GB, optional)</label>
+          <input type="text" inputmode="decimal" id="mNet" placeholder="optional" oninput="updateMonthPreview()">
+        </div>
+      </div>
+    </div>
+
+    <div class="live-preview-box" id="monthPreviewBox">
+      Trage die Monatswerte aus araApp ein, um sofort Gesamtkosten & Schnitt pro Nacht zu sehen.
+    </div>
+
+    <div class="form-group">
+      <label for="mNote">📝 Notiz zum Monat (optional)</label>
+      <input type="text" id="mNote" placeholder="z. B. Sehr kalter Monat, 2 Monteure, …">
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn btn-sm btn-danger" onclick="deleteCurrentMonth()">🗑️ Zurücksetzen</button>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-sm btn-secondary" onclick="closeMonthModal()">Abbrechen</button>
+        <button type="button" class="btn btn-sm btn-green" id="saveMonthBtn" onclick="saveMonth()">💾 Monat speichern</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Individual Stay Reading Modal -->
 <div class="modal-backdrop" id="readingModal" onclick="if(event.target===this) closeReadingModal()">
   <div class="modal-box">
     <div class="modal-head">
@@ -384,13 +553,12 @@
     <input type="hidden" id="editBookingId">
     <input type="hidden" id="editNights" value="1">
 
-    <!-- Start Readings -->
     <div class="meter-section">
       <div class="meter-section-head">
         <span style="color: #38bdf8;">🟢 Zählerstand bei ANREISE (Start)</span>
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-          <button type="button" class="btn btn-sm btn-amber" onclick="fillStartFromPrevious()" id="btnCarryPrev" title="Übernimmt die letzten bekannten Endstände als neuen Startwert">↩️ Letzten Endstand</button>
-          <button type="button" class="btn btn-sm btn-secondary" onclick="fillLiveInternet('start')" title="Aktuellen GigaCube-Zählerstand als WLAN-Start übernehmen">📡 Live-GB</button>
+          <button type="button" class="btn btn-sm btn-amber" onclick="fillStartFromPrevious()">↩️ Letzten Endstand</button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="fillLiveInternet('start')">📡 Live-GB</button>
         </div>
       </div>
       <div class="grid-2">
@@ -399,25 +567,24 @@
           <input type="text" inputmode="decimal" id="sCold" placeholder="z. B. 124,350" oninput="updateLivePreview()">
         </div>
         <div class="form-group">
-          <label for="sWarm">♨️ Warmwasser Start (m³)</label>
-          <input type="text" inputmode="decimal" id="sWarm" placeholder="z. B. 68,120" oninput="updateLivePreview()">
+          <label for="sWarm" id="lblSWarm">♨️ Warmwasser Start (kWh)</label>
+          <input type="text" inputmode="decimal" id="sWarm" placeholder="optional" oninput="updateLivePreview()">
         </div>
         <div class="form-group">
           <label for="sHeat" id="lblSHeat">🔥 Wärme Start (kWh)</label>
-          <input type="text" inputmode="decimal" id="sHeat" placeholder="z. B. 4520,5" oninput="updateLivePreview()">
+          <input type="text" inputmode="decimal" id="sHeat" placeholder="optional" oninput="updateLivePreview()">
         </div>
         <div class="form-group">
           <label for="sNet">📶 WLAN GigaCube Start (GB)</label>
-          <input type="text" inputmode="decimal" id="sNet" placeholder="z. B. 734,94" oninput="updateLivePreview()">
+          <input type="text" inputmode="decimal" id="sNet" placeholder="z. B. 738,96" oninput="updateLivePreview()">
         </div>
       </div>
     </div>
 
-    <!-- End Readings -->
     <div class="meter-section">
       <div class="meter-section-head">
         <span style="color: #fb923c;">🏁 Zählerstand bei ABREISE (Ende)</span>
-        <button type="button" class="btn btn-sm btn-secondary" onclick="fillLiveInternet('end')" title="Aktuellen GigaCube-Zählerstand als WLAN-Ende übernehmen">📡 Live-GB übernehmen</button>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="fillLiveInternet('end')">📡 Live-GB übernehmen</button>
       </div>
       <div class="grid-2">
         <div class="form-group">
@@ -425,33 +592,32 @@
           <input type="text" inputmode="decimal" id="eCold" placeholder="z. B. 124,980" oninput="updateLivePreview()">
         </div>
         <div class="form-group">
-          <label for="eWarm">♨️ Warmwasser Ende (m³)</label>
-          <input type="text" inputmode="decimal" id="eWarm" placeholder="z. B. 68,610" oninput="updateLivePreview()">
+          <label for="eWarm" id="lblEWarm">♨️ Warmwasser Ende (kWh)</label>
+          <input type="text" inputmode="decimal" id="eWarm" placeholder="optional" oninput="updateLivePreview()">
         </div>
         <div class="form-group">
           <label for="eHeat" id="lblEHeat">🔥 Wärme Ende (kWh)</label>
-          <input type="text" inputmode="decimal" id="eHeat" placeholder="z. B. 4595,0" oninput="updateLivePreview()">
+          <input type="text" inputmode="decimal" id="eHeat" placeholder="optional" oninput="updateLivePreview()">
         </div>
         <div class="form-group">
           <label for="eNet">📶 WLAN GigaCube Ende (GB)</label>
-          <input type="text" inputmode="decimal" id="eNet" placeholder="z. B. 749,20" oninput="updateLivePreview()">
+          <input type="text" inputmode="decimal" id="eNet" placeholder="z. B. 752,40" oninput="updateLivePreview()">
         </div>
       </div>
     </div>
 
-    <!-- Live Calculation Preview -->
     <div class="live-preview-box" id="livePreviewBox">
       Trage Start- und End-Zählerstände ein, um Verbrauch & Nebenkosten sofort live zu sehen.
     </div>
 
     <div class="form-group">
-      <label for="readingNote">📝 Notiz (optional, z. B. Heizung hochgedreht, Fenster gekippt…)</label>
+      <label for="readingNote">📝 Notiz (optional)</label>
       <input type="text" id="readingNote" placeholder="Optionaler Hinweis zum Aufenthalt">
     </div>
 
     <label style="display: flex; align-items: center; gap: 9px; font-size: 13px; color: #cbd5e1; cursor: pointer; margin-bottom: 6px;">
       <input type="checkbox" id="carryToNextCheck" checked style="width: 18px; height: 18px;">
-      <span>Endstand automatisch als <b>Startwert</b> für die nächste Buchung vorbelegen (falls dort noch leer)</span>
+      <span>Endstand automatisch als <b>Startwert</b> für die nächste Buchung vorbelegen</span>
     </label>
 
     <div class="modal-actions">
@@ -466,39 +632,46 @@
 
 <!-- Tariffs Modal -->
 <div class="modal-backdrop" id="tariffsModal" onclick="if(event.target===this) closeTariffsModal()">
-  <div class="modal-box" style="max-width: 480px;">
+  <div class="modal-box" style="max-width: 500px;">
     <div class="modal-head">
-      <h3 style="font-size: 17px;">⚙️ Tarife & Zähler-Einheiten (Leipzig)</h3>
+      <h3 style="font-size: 17px;">⚙️ Tarife & Einheiten (Leipzig / araApp)</h3>
       <button class="modal-close" onclick="closeTariffsModal()">✕</button>
     </div>
     <p style="font-size: 12.5px; color: var(--muted); margin-bottom: 14px; line-height: 1.45;">
-      Diese Preise werden für die automatische Kostenrechnung pro Gast und pro Nacht verwendet (inkl. Abwasser / Warmwasseraufbereitung nach Bedarf anpassbar).
+      Standardmäßig passend zu <b>araApp</b> vorkonfiguriert: Kaltwasser in <b>m³</b>, Warmwasser & Wärme in <b>kWh</b>. Alle Preise sind jederzeit anpassbar.
     </p>
     <div class="grid-2">
       <div class="form-group">
-        <label for="tCold">💧 Kaltwasser (€ / m³)</label>
+        <label for="tCold">💧 Kaltwasser (€ / m³ inkl. Abwasser)</label>
         <input type="text" inputmode="decimal" id="tCold" placeholder="4,80">
       </div>
       <div class="form-group">
-        <label for="tWarm">♨️ Warmwasser (€ / m³)</label>
-        <input type="text" inputmode="decimal" id="tWarm" placeholder="12,50">
+        <label for="tNet">📶 WLAN (€ / GB – Flatrate 0,00)</label>
+        <input type="text" inputmode="decimal" id="tNet" placeholder="0,00">
+      </div>
+      <div class="form-group">
+        <label for="tWarm">♨️ Warmwasser (€ / Einheit)</label>
+        <input type="text" inputmode="decimal" id="tWarm" placeholder="0,16">
+      </div>
+      <div class="form-group">
+        <label for="tWarmUnit">Einheit Warmwasser</label>
+        <select id="tWarmUnit">
+          <option value="kWh">kWh (wie in araApp)</option>
+          <option value="m³">m³ (Kubikmeter)</option>
+        </select>
       </div>
       <div class="form-group">
         <label for="tHeat">🔥 Wärme (€ / Einheit)</label>
         <input type="text" inputmode="decimal" id="tHeat" placeholder="0,16">
       </div>
       <div class="form-group">
-        <label for="tHeatUnit">Einheit Wärmezähler</label>
+        <label for="tHeatUnit">Einheit Wärme / Heizung</label>
         <select id="tHeatUnit">
-          <option value="kWh">kWh (Wärmemengenzähler)</option>
-          <option value="Einheiten">Einheiten (Heizkostenverteiler)</option>
+          <option value="kWh">kWh (wie in araApp)</option>
+          <option value="Einheiten">Einheiten (HKV)</option>
           <option value="MWh">MWh</option>
         </select>
       </div>
-    </div>
-    <div class="form-group">
-      <label for="tNet">📶 WLAN / Internet (€ / GB – bei Flatrate 0,00)</label>
-      <input type="text" inputmode="decimal" id="tNet" placeholder="0,00">
     </div>
     <div class="modal-actions" style="justify-content: flex-end;">
       <button type="button" class="btn btn-sm btn-secondary" onclick="closeTariffsModal()">Abbrechen</button>
@@ -512,7 +685,9 @@
 <script>
   let adminPin = localStorage.getItem('admin_pin') || '';
   let dashboardData = null;
+  let activeTab = 'months';
   let activeFilter = 'all';
+  let currentMonthOccNights = 0;
 
   function getApiEndpoint(actionQuery) {
     const isTunnel = (window.location.hostname === 'fhem-tuer-mechler-leipzig.stayinleipzig.de');
@@ -573,6 +748,14 @@
     location.reload();
   }
 
+  function switchTab(tab) {
+    activeTab = tab;
+    document.getElementById('tabMonths').style.display = tab === 'months' ? 'flex' : 'none';
+    document.getElementById('tabStays').style.display = tab === 'stays' ? 'flex' : 'none';
+    document.getElementById('tabBtnMonths').classList.toggle('active', tab === 'months');
+    document.getElementById('tabBtnStays').classList.toggle('active', tab === 'stays');
+  }
+
   async function loadHostDashboard() {
     try {
       const res = await fetch(getApiEndpoint(`host_dashboard&admin_pin=${encodeURIComponent(adminPin)}&t=${Date.now()}`));
@@ -595,52 +778,284 @@
 
   function renderAll() {
     if (!dashboardData) return;
-    const sum = dashboardData.summary || {};
     const t = dashboardData.tariffs || {};
     const gc = dashboardData.gigacube_live || {};
+    const wu = t.warm_water_unit || 'kWh';
     const hu = t.heat_unit || 'kWh';
 
-    // KPIs
-    document.getElementById('kpiWater').textContent = sum.water_total > 0 ? `${fmtDe(sum.water_total, 2)} m³` : '0,00 m³';
-    document.getElementById('kpiWaterSub').textContent = sum.water_per_night !== null
-      ? `Kalt ${fmtDe(sum.cold_water_total, 2)} · Warm ${fmtDe(sum.warm_water_total, 2)} m³ · Ø ${fmtDe(sum.water_per_night, 3)} m³/Nacht`
-      : `Tarife: Kalt ${fmtDe(t.cold_water_eur, 2)} € · Warm ${fmtDe(t.warm_water_eur, 2)} €/m³`;
-
-    document.getElementById('kpiHeat').textContent = sum.heat_total > 0 ? `${fmtDe(sum.heat_total, 1)} ${hu}` : `0 ${hu}`;
-    document.getElementById('kpiHeatSub').textContent = sum.heat_per_night !== null
-      ? `Ø ${fmtDe(sum.heat_per_night, 1)} ${hu}/Nacht · Tarif ${fmtDe(t.heat_eur, 2)} €/${hu}`
-      : `Tarif: ${fmtDe(t.heat_eur, 2)} € / ${hu}`;
-
+    // Live GigaCube Strip
     if (gc.available && gc.total_gb !== null) {
-      document.getElementById('kpiInternet').textContent = sum.internet_total_gb > 0
-        ? `${fmtDe(sum.internet_total_gb, 1)} GB`
-        : `${fmtDe(gc.total_gb, 1)} GB`;
-      const netParts = [`Router: ${fmtDe(gc.total_gb, 1)} GB`];
-      if (gc.remaining_mb !== null) netParts.push(`Lidl Rest: ${fmtDe(gc.remaining_mb, 0)} MB`);
-      if (gc.total_refills !== null) netParts.push(`${gc.total_refills} Refills`);
-      document.getElementById('kpiInternetSub').textContent = netParts.join(' · ');
+      const parts = [`Zähler ${fmtDe(gc.total_gb, 2)} GB`];
+      if (gc.remaining_mb !== null) parts.push(`Lidl Rest: ${fmtDe(gc.remaining_mb, 0)} MB`);
+      if (gc.total_refills !== null) parts.push(`${gc.total_refills} Refills gesamt`);
+      document.getElementById('gcLiveText').textContent = parts.join(' · ');
+      document.getElementById('gcLiveUpdated').textContent = gc.updated_at ? `Stand: ${gc.updated_at}` : '';
     } else {
-      document.getElementById('kpiInternet').textContent = sum.internet_total_gb > 0 ? `${fmtDe(sum.internet_total_gb, 1)} GB` : '–';
-      document.getElementById('kpiInternetSub').textContent = 'GigaCube-Status nicht verfügbar';
+      document.getElementById('gcLiveText').textContent = 'Aktuell nicht verfügbar';
+      document.getElementById('gcLiveUpdated').textContent = '';
     }
 
+    // Monthly KPIs
+    const ms = dashboardData.monthly_summary || {};
+    document.getElementById('mKpiCold').textContent = ms.months_measured ? `${fmtDe(ms.cold_water_total, 2)} m³` : '–';
+    document.getElementById('mKpiColdSub').textContent = `Tarif: ${fmtDe(t.cold_water_eur, 2)} €/m³ (${ms.months_measured || 0} Monat${ms.months_measured===1?'':'e'})`;
+
+    document.getElementById('mKpiWarmLbl').textContent = `♨️ Warmwasser (${wu})`;
+    document.getElementById('mKpiWarm').textContent = ms.months_measured ? `${fmtDe(ms.warm_water_total, wu==='kWh'?0:2)} ${wu}` : '–';
+    document.getElementById('mKpiWarmSub').textContent = `Tarif: ${fmtDe(t.warm_water_eur, 2)} €/${wu}`;
+
+    document.getElementById('mKpiHeat').textContent = ms.months_measured ? `${fmtDe(ms.heat_total, 0)} ${hu}` : '–';
+    document.getElementById('mKpiHeatSub').textContent = `Tarif: ${fmtDe(t.heat_eur, 2)} €/${hu}`;
+
+    document.getElementById('mKpiCost').textContent = ms.cost_total_eur > 0 ? `${fmtDe(ms.cost_total_eur, 2)} €` : '0,00 €';
+    document.getElementById('mKpiCostSub').textContent = ms.cost_per_night_eur !== null
+      ? `Ø ${fmtDe(ms.cost_per_night_eur, 2)} € / Gastnacht (${ms.nights_measured} belegte Nächte)`
+      : 'Noch keine Monatswerte eingetragen';
+
+    renderMonths();
+
+    // Individual Stays KPIs
+    const sum = dashboardData.summary || {};
+    document.getElementById('kpiWater').textContent = sum.cold_water_total > 0 ? `${fmtDe(sum.cold_water_total, 2)} m³` : '0,00 m³';
+    document.getElementById('kpiWaterSub').textContent = `Warmwasser: ${fmtDe(sum.warm_water_total, wu==='kWh'?0:2)} ${wu}`;
+    document.getElementById('kpiHeat').textContent = sum.heat_total > 0 ? `${fmtDe(sum.heat_total, 1)} ${hu}` : `0 ${hu}`;
+    document.getElementById('kpiHeatSub').textContent = sum.heat_per_night !== null ? `Ø ${fmtDe(sum.heat_per_night, 1)} ${hu}/Nacht` : `Tarif: ${fmtDe(t.heat_eur, 2)} €/${hu}`;
+    document.getElementById('kpiInternet').textContent = sum.internet_total_gb > 0 ? `${fmtDe(sum.internet_total_gb, 1)} GB` : '0,0 GB';
+    document.getElementById('kpiInternetSub').textContent = sum.internet_per_night_gb !== null ? `Ø ${fmtDe(sum.internet_per_night_gb, 2)} GB/Nacht` : 'Start-GB automatisch beim 1. Check-in';
     document.getElementById('kpiCost').textContent = sum.cost_total_eur > 0 ? `${fmtDe(sum.cost_total_eur, 2)} €` : '0,00 €';
-    document.getElementById('kpiCostSub').textContent = sum.cost_per_night_eur !== null
-      ? `Ø ${fmtDe(sum.cost_per_night_eur, 2)} € / Nacht (${sum.stays_measured} von ${sum.stays_total} erfasst)`
-      : `${sum.stays_measured || 0} von ${sum.stays_total || 0} Aufenthalten erfasst`;
+    document.getElementById('kpiCostSub').textContent = sum.cost_per_night_eur !== null ? `Ø ${fmtDe(sum.cost_per_night_eur, 2)} €/Nacht` : `${sum.stays_measured || 0} von ${sum.stays_total || 0} erfasst`;
 
     renderChart();
     renderStays();
   }
 
+  function renderMonths() {
+    const months = (dashboardData && dashboardData.months) || [];
+    const t = (dashboardData && dashboardData.tariffs) || {};
+    const wu = t.warm_water_unit || 'kWh';
+    const hu = t.heat_unit || 'kWh';
+
+    // Monthly bar chart
+    const measured = months.filter(m => m.has_data && m.costs && m.costs.total > 0);
+    const chartCard = document.getElementById('monthChartCard');
+    const chartList = document.getElementById('monthChartList');
+    if (measured.length) {
+      chartCard.style.display = 'block';
+      const maxCost = Math.max(...measured.map(m => m.costs.total), 1);
+      chartList.innerHTML = measured.map(m => {
+        const pct = Math.max(8, Math.round((m.costs.total / maxCost) * 100));
+        const perN = m.costs.per_night !== null ? ` · Ø ${fmtDe(m.costs.per_night, 2)} €/Nacht` : '';
+        const col = (m.costs.per_night !== null && m.costs.per_night > 8)
+          ? 'linear-gradient(90deg, #f59e0b, #ef4444)'
+          : 'linear-gradient(90deg, #0ea5e9, #22c55e)';
+        return `
+          <div class="chart-row">
+            <div class="chart-meta">
+              <span><b>${escapeHtml(m.label)}</b> <span style="color:var(--muted);">(${m.occupied_nights} von ${m.days_in_month} N. · ${fmtDe(m.occupancy_pct, 0)} % belegt)</span></span>
+              <span><b>${fmtDe(m.costs.total, 2)} €</b><span style="color:var(--muted);">${perN}</span></span>
+            </div>
+            <div class="chart-track"><div class="chart-fill" style="width:${pct}%; background:${col};"></div></div>
+          </div>`;
+      }).join('');
+    } else {
+      chartCard.style.display = 'none';
+    }
+
+    const grid = document.getElementById('monthsGrid');
+    if (!months.length) {
+      grid.innerHTML = '<p style="color:var(--muted);">Keine Monate vorhanden.</p>';
+      return;
+    }
+
+    grid.innerHTML = months.map(m => {
+      const c = m.costs || {};
+      const pn = m.per_night || {};
+      const statusBadge = m.has_data
+        ? '<span class="badge badge-active">✅ UVI erfasst</span>'
+        : '<span class="badge badge-planned">⏳ Noch offen</span>';
+      const guestsHtml = (m.guests && m.guests.length)
+        ? `<div class="guest-chips">${m.guests.map(g => `<span class="guest-chip">${g.checked_in ? '✅ ' : '📅 '}${escapeHtml(g.name)} (${g.nights} N.)</span>`).join('')}</div>`
+        : '<div style="font-size:12px; color:var(--muted);">Keine eingetragenen Buchungen in diesem Monat</div>';
+
+      const costPill = c.total !== null
+        ? `<span class="cost-pill">💶 ${fmtDe(c.total, 2)} € gesamt${c.per_night !== null ? ' · ' + fmtDe(c.per_night, 2) + ' € / Gastnacht' : ''}</span>`
+        : '<span style="font-size:12.5px; color:var(--muted);">Werte aus araApp eintragen, sobald der Monat dort verfügbar ist</span>';
+
+      const noteHtml = m.note ? `<div style="font-size:12px; color:#cbd5e1; background:rgba(255,255,255,0.05); padding:7px 10px; border-radius:8px;">📝 ${escapeHtml(m.note)}</div>` : '';
+
+      return `
+        <div class="stay-card ${m.has_data ? 'month-filled' : 'month-open'}">
+          <div class="stay-head">
+            <div>
+              <div class="stay-name">${escapeHtml(m.label)} ${statusBadge}</div>
+              <div class="stay-dates">Belegung: <b>${m.occupied_nights} von ${m.days_in_month} Nächten</b> (${fmtDe(m.occupancy_pct, 0)} %)</div>
+            </div>
+            <button class="btn btn-sm" onclick="openMonthModal('${escapeHtml(m.month)}')">📝 ${m.has_data ? 'Bearbeiten' : 'UVI eintragen'}</button>
+          </div>
+
+          ${guestsHtml}
+
+          <div class="metrics-row">
+            <div class="metric-box">
+              <div class="metric-lbl">💧 Kaltwasser</div>
+              <div class="metric-val" style="color:#38bdf8;">${m.cold_water !== null ? fmtDe(m.cold_water, 2) + ' m³' : '–'}</div>
+              <div class="metric-detail">${m.cold_water !== null ? `${pn.cold_water_l !== null ? fmtDe(pn.cold_water_l, 0) + ' L/N · ' : ''}${fmtDe(c.cold_water, 2)} €` : 'Noch nicht erfasst'}</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-lbl">♨️ Warmwasser</div>
+              <div class="metric-val" style="color:#f472b6;">${m.warm_water !== null ? fmtDe(m.warm_water, wu==='kWh'?0:2) + ' ' + escapeHtml(wu) : '–'}</div>
+              <div class="metric-detail">${m.warm_water !== null ? `${pn.warm_water !== null ? fmtDe(pn.warm_water, 1) + ' ' + escapeHtml(wu) + '/N · ' : ''}${fmtDe(c.warm_water, 2)} €` : 'Noch nicht erfasst'}</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-lbl">🔥 Wärme / Heizung</div>
+              <div class="metric-val" style="color:#fb923c;">${m.heat !== null ? fmtDe(m.heat, 0) + ' ' + escapeHtml(hu) : '–'}</div>
+              <div class="metric-detail">${m.heat !== null ? `${pn.heat !== null ? fmtDe(pn.heat, 1) + ' ' + escapeHtml(hu) + '/N · ' : ''}${fmtDe(c.heat, 2)} €` : 'Noch nicht erfasst'}</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-lbl">📶 WLAN (Monat)</div>
+              <div class="metric-val" style="color:#a78bfa;">${m.internet_gb !== null ? fmtDe(m.internet_gb, 1) + ' GB' : '–'}</div>
+              <div class="metric-detail">${m.internet_gb !== null && m.occupied_nights ? fmtDe(m.internet_gb / m.occupied_nights, 1) + ' GB/Nacht' : 'Optional'}</div>
+            </div>
+          </div>
+
+          ${noteHtml}
+          <div class="stay-foot">
+            ${costPill}
+            <span style="font-size:11.5px; color:var(--muted);">${m.updated_at ? 'Aktualisiert: ' + escapeHtml(m.updated_at.slice(0,16)) : ''}</span>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function openMonthModal(ym) {
+    const t = (dashboardData && dashboardData.tariffs) || {};
+    const wu = t.warm_water_unit || 'kWh';
+    const hu = t.heat_unit || 'kWh';
+    document.getElementById('lblMWarm').textContent = `♨️ Warmwasser (${wu})`;
+    document.getElementById('lblMHeat').textContent = `🔥 Wärme / Heizung (${hu})`;
+
+    const rec = ym ? (dashboardData.months || []).find(m => m.month === ym) : null;
+    const now = new Date();
+    const defaultYm = ym || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    document.getElementById('mMonthInput').value = defaultYm;
+    currentMonthOccNights = rec ? (rec.occupied_nights || 0) : 0;
+
+    document.getElementById('monthModalTitle').textContent = rec ? `📅 ${rec.label} (UVI / araApp)` : '📅 Monatsverbrauch eintragen';
+    document.getElementById('monthModalSub').textContent = rec
+      ? `Belegung laut Buchungen: ${rec.occupied_nights} von ${rec.days_in_month} Nächten (${fmtDe(rec.occupancy_pct, 0)} %)`
+      : 'Werte 1:1 aus araApp übernehmen';
+
+    const setV = (id, v) => { document.getElementById(id).value = (v !== null && v !== undefined && v !== '') ? String(v).replace('.', ',') : ''; };
+    setV('mCold', rec ? rec.cold_water : '');
+    setV('mWarm', rec ? rec.warm_water : '');
+    setV('mHeat', rec ? rec.heat : '');
+    setV('mNet',  rec ? rec.internet_gb : '');
+    document.getElementById('mNote').value = rec ? (rec.note || '') : '';
+
+    updateMonthPreview();
+    document.getElementById('monthModal').classList.add('open');
+  }
+
+  function closeMonthModal() {
+    document.getElementById('monthModal').classList.remove('open');
+  }
+
+  function updateMonthPreview() {
+    const t = (dashboardData && dashboardData.tariffs) || {};
+    const wu = t.warm_water_unit || 'kWh';
+    const hu = t.heat_unit || 'kWh';
+    const ym = document.getElementById('mMonthInput').value;
+    const rec = (dashboardData && dashboardData.months || []).find(m => m.month === ym);
+    const occ = rec ? (rec.occupied_nights || 0) : currentMonthOccNights;
+
+    const cold = parseDeNum(document.getElementById('mCold').value);
+    const warm = parseDeNum(document.getElementById('mWarm').value);
+    const heat = parseDeNum(document.getElementById('mHeat').value);
+    const net  = parseDeNum(document.getElementById('mNet').value);
+
+    const lines = [];
+    let tot = 0;
+    let has = false;
+    if (cold !== null) { const e = cold * (Number(t.cold_water_eur)||0); tot += e; has = true; lines.push(`💧 Kaltwasser: <b>${fmtDe(cold, 2)} m³</b> (${fmtDe(e, 2)} €)`); }
+    if (warm !== null) { const e = warm * (Number(t.warm_water_eur)||0); tot += e; has = true; lines.push(`♨️ Warmwasser: <b>${fmtDe(warm, wu==='kWh'?0:2)} ${escapeHtml(wu)}</b> (${fmtDe(e, 2)} €)`); }
+    if (heat !== null) { const e = heat * (Number(t.heat_eur)||0); tot += e; has = true; lines.push(`🔥 Wärme: <b>${fmtDe(heat, 0)} ${escapeHtml(hu)}</b> (${fmtDe(e, 2)} €)`); }
+    if (net  !== null) { const e = net  * (Number(t.internet_eur)||0); tot += e; lines.push(`📶 WLAN: <b>${fmtDe(net, 1)} GB</b>`); }
+
+    const box = document.getElementById('monthPreviewBox');
+    if (!lines.length) {
+      box.innerHTML = 'Trage die Monatswerte aus araApp ein, um sofort Gesamtkosten & Schnitt pro Nacht zu sehen.';
+    } else {
+      const pnStr = (has && occ > 0) ? ` · ${fmtDe(tot / occ, 2)} € / Gastnacht (${occ} N.)` : '';
+      const sumLine = has ? `<div style="margin-top:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.12); color:#86efac; font-weight:700;">💶 Monatskosten: ${fmtDe(tot, 2)} €${pnStr}</div>` : '';
+      box.innerHTML = lines.join('<br>') + sumLine;
+    }
+  }
+
+  async function saveMonth() {
+    const ym = (document.getElementById('mMonthInput').value || '').trim();
+    if (!/^\d{4}-\d{2}$/.test(ym)) {
+      alert('Bitte einen gültigen Monat wählen.');
+      return;
+    }
+    const btn = document.getElementById('saveMonthBtn');
+    btn.disabled = true;
+    btn.textContent = '⏳ Speichere…';
+    try {
+      const res = await fetch(getApiEndpoint('host_save_month'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          admin_pin: adminPin,
+          month: ym,
+          cold_water: parseDeNum(document.getElementById('mCold').value),
+          warm_water: parseDeNum(document.getElementById('mWarm').value),
+          heat: parseDeNum(document.getElementById('mHeat').value),
+          internet_gb: parseDeNum(document.getElementById('mNet').value),
+          note: document.getElementById('mNote').value.trim()
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        closeMonthModal();
+        showToast('✅ ' + (data.message || 'Monatswerte gespeichert!'));
+        loadHostDashboard();
+      } else {
+        alert(data.error || 'Fehler beim Speichern');
+      }
+    } catch (e) {
+      alert('Netzwerkfehler beim Speichern');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '💾 Monat speichern';
+    }
+  }
+
+  async function deleteCurrentMonth() {
+    const ym = (document.getElementById('mMonthInput').value || '').trim();
+    if (!ym || !confirm(`Monatswerte für ${ym} wirklich zurücksetzen?`)) return;
+    try {
+      const res = await fetch(getApiEndpoint('host_delete_month'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ admin_pin: adminPin, month: ym })
+      });
+      const data = await res.json();
+      if (data.success) {
+        closeMonthModal();
+        showToast('🗑️ Monatswerte zurückgesetzt');
+        loadHostDashboard();
+      }
+    } catch (e) {
+      alert('Netzwerkfehler');
+    }
+  }
+
+  // ==================== INDIVIDUAL STAYS (TAB 2) ====================
   function renderChart() {
     const stays = (dashboardData.stays || []).filter(s => s.costs && s.costs.per_night !== null && s.costs.total > 0);
     const card = document.getElementById('chartCard');
     const list = document.getElementById('chartList');
-    if (!stays.length) {
-      card.style.display = 'none';
-      return;
-    }
+    if (!stays.length) { card.style.display = 'none'; return; }
     card.style.display = 'block';
     const maxPerNight = Math.max(...stays.map(s => s.costs.per_night), 1);
     const avg = stays.reduce((acc, s) => acc + s.costs.per_night, 0) / stays.length;
@@ -651,14 +1066,10 @@
       let color = 'linear-gradient(90deg, #22c55e, #10b981)';
       if (s.costs.per_night > avg * 1.35) color = 'linear-gradient(90deg, #f59e0b, #ef4444)';
       else if (s.costs.per_night > avg * 1.1) color = 'linear-gradient(90deg, #38bdf8, #f59e0b)';
-      const parts = [];
-      if (s.usage.water_total !== null) parts.push(`💧 ${fmtDe(s.usage.water_total, 2)} m³`);
-      if (s.usage.heat !== null) parts.push(`🔥 ${fmtDe(s.usage.heat, 1)} ${hu}`);
-      if (s.usage.internet_gb !== null) parts.push(`📶 ${fmtDe(s.usage.internet_gb, 1)} GB`);
       return `
         <div class="chart-row">
           <div class="chart-meta">
-            <span><b>${escapeHtml(s.guest_name)}</b> <span style="color:var(--muted);">(${s.nights} ${s.nights===1?'Nacht':'Nächte'} · ${parts.join(' · ')})</span></span>
+            <span><b>${escapeHtml(s.guest_name)}</b> <span style="color:var(--muted);">(${s.nights} N.)</span></span>
             <span><b>${fmtDe(s.costs.per_night, 2)} € / Nacht</b> <span style="color:var(--muted);">(gesamt ${fmtDe(s.costs.total, 2)} €)</span></span>
           </div>
           <div class="chart-track"><div class="chart-fill" style="width:${pct}%; background:${color};"></div></div>
@@ -676,84 +1087,54 @@
   function renderStays() {
     const grid = document.getElementById('staysGrid');
     const all = (dashboardData && dashboardData.stays) || [];
-    const hu = ((dashboardData && dashboardData.tariffs) || {}).heat_unit || 'kWh';
+    const t = (dashboardData && dashboardData.tariffs) || {};
+    const wu = t.warm_water_unit || 'kWh';
+    const hu = t.heat_unit || 'kWh';
     const stays = activeFilter === 'all' ? all : all.filter(s => s.status === activeFilter);
-
-    if (!stays.length) {
-      grid.innerHTML = `<p style="color: var(--muted); font-size: 14px;">Keine Aufenthalte in dieser Ansicht.</p>`;
-      return;
-    }
+    if (!stays.length) { grid.innerHTML = '<p style="color:var(--muted); font-size:14px;">Keine Aufenthalte in dieser Ansicht.</p>'; return; }
 
     grid.innerHTML = stays.map(s => {
       const badge = s.status === 'active'
         ? '<span class="badge badge-active">🟢 Aktuell in Wohnung</span>'
-        : (s.status === 'completed'
-          ? '<span class="badge badge-completed">✅ Abgeschlossen</span>'
-          : '<span class="badge badge-planned">📅 Geplant</span>');
-
-      const u = s.usage || {};
-      const pn = s.per_night || {};
-      const c = s.costs || {};
-      const st = s.start || {};
-      const en = s.end || {};
-
-      const rangeStr = (a, b, dec) => {
-        if (a === null && b === null) return 'Noch nicht abgelesen';
-        return `${a !== null ? fmtDe(a, dec) : '?'} → ${b !== null ? fmtDe(b, dec) : '?'}`;
-      };
-
-      const sCold = parseDeNum(st.cold_water), eCold = parseDeNum(en.cold_water);
-      const sWarm = parseDeNum(st.warm_water), eWarm = parseDeNum(en.warm_water);
-      const sHeat = parseDeNum(st.heat), eHeat = parseDeNum(en.heat);
-      const sNet  = parseDeNum(st.internet_gb), eNet  = parseDeNum(en.internet_gb);
-
+        : (s.status === 'completed' ? '<span class="badge badge-completed">✅ Abgeschlossen</span>' : '<span class="badge badge-planned">📅 Geplant</span>');
+      const u = s.usage || {}, pn = s.per_night || {}, c = s.costs || {}, st = s.start || {}, en = s.end || {};
+      const rangeStr = (a, b, dec) => (a === null && b === null) ? '–' : `${a !== null ? fmtDe(a, dec) : '?'} → ${b !== null ? fmtDe(b, dec) : '?'}`;
       const liveNetTag = u.internet_is_live ? ' <span class="badge badge-live" style="font-size:10px; padding:1px 6px;">LIVE</span>' : '';
       const costSummary = c.total !== null
         ? `<span class="cost-pill">💶 ${fmtDe(c.total, 2)} € gesamt · ${fmtDe(c.per_night, 2)} €/Nacht</span>`
-        : `<span style="font-size:12.5px; color:var(--muted);">Noch kein vollständiger Verbrauch (Start + Ende eintragen)</span>`;
-
-      const noteHtml = s.note ? `<div style="font-size:12px; color:#cbd5e1; background:rgba(255,255,255,0.05); padding:7px 10px; border-radius:8px;">📝 ${escapeHtml(s.note)}</div>` : '';
-
+        : '<span style="font-size:12.5px; color:var(--muted);">Optionale Einzel-Ablesung</span>';
       return `
         <div class="stay-card status-${s.status}">
           <div class="stay-head">
             <div>
               <div class="stay-name">${escapeHtml(s.guest_name)} ${badge}</div>
-              <div class="stay-dates">${fmtDateShort(s.valid_from)} – ${fmtDateShort(s.valid_until)} · <b>${s.nights} ${s.nights===1?'Nacht':'Nächte'}</b>${s.checked_in_at ? ' · Eingecheckt' : ''}</div>
+              <div class="stay-dates">${fmtDateShort(s.valid_from)} – ${fmtDateShort(s.valid_until)} · <b>${s.nights} ${s.nights===1?'Nacht':'Nächte'}</b></div>
             </div>
             <button class="btn btn-sm" onclick="openReadingModal('${escapeHtml(s.booking_id)}')">📝 Zähler eintragen</button>
           </div>
-
           <div class="metrics-row">
             <div class="metric-box">
               <div class="metric-lbl">💧 Kaltwasser</div>
               <div class="metric-val" style="color:#38bdf8;">${u.cold_water !== null ? fmtDe(u.cold_water, 3) + ' m³' : '–'}</div>
-              <div class="metric-detail">${u.cold_water !== null ? `${fmtDe(pn.cold_water, 3)} m³/N · ${fmtDe(c.cold_water, 2)} €` : rangeStr(sCold, eCold, 3)}</div>
+              <div class="metric-detail">${u.cold_water !== null ? `${fmtDe(c.cold_water, 2)} €` : rangeStr(parseDeNum(st.cold_water), parseDeNum(en.cold_water), 3)}</div>
             </div>
             <div class="metric-box">
               <div class="metric-lbl">♨️ Warmwasser</div>
-              <div class="metric-val" style="color:#f472b6;">${u.warm_water !== null ? fmtDe(u.warm_water, 3) + ' m³' : '–'}</div>
-              <div class="metric-detail">${u.warm_water !== null ? `${fmtDe(pn.warm_water, 3)} m³/N · ${fmtDe(c.warm_water, 2)} €` : rangeStr(sWarm, eWarm, 3)}</div>
+              <div class="metric-val" style="color:#f472b6;">${u.warm_water !== null ? fmtDe(u.warm_water, wu==='kWh'?1:3) + ' ' + escapeHtml(wu) : '–'}</div>
+              <div class="metric-detail">${u.warm_water !== null ? `${fmtDe(c.warm_water, 2)} €` : rangeStr(parseDeNum(st.warm_water), parseDeNum(en.warm_water), 2)}</div>
             </div>
             <div class="metric-box">
-              <div class="metric-lbl">🔥 Wärme / Heizung</div>
+              <div class="metric-lbl">🔥 Wärme</div>
               <div class="metric-val" style="color:#fb923c;">${u.heat !== null ? fmtDe(u.heat, 1) + ' ' + escapeHtml(hu) : '–'}</div>
-              <div class="metric-detail">${u.heat !== null ? `${fmtDe(pn.heat, 1)} ${escapeHtml(hu)}/N · ${fmtDe(c.heat, 2)} €` : rangeStr(sHeat, eHeat, 1)}</div>
+              <div class="metric-detail">${u.heat !== null ? `${fmtDe(c.heat, 2)} €` : rangeStr(parseDeNum(st.heat), parseDeNum(en.heat), 1)}</div>
             </div>
             <div class="metric-box">
-              <div class="metric-lbl">📶 WLAN (GigaCube)${liveNetTag}</div>
+              <div class="metric-lbl">📶 WLAN${liveNetTag}</div>
               <div class="metric-val" style="color:#a78bfa;">${u.internet_gb !== null ? fmtDe(u.internet_gb, 2) + ' GB' : '–'}</div>
-              <div class="metric-detail">${u.internet_gb !== null ? `${fmtDe(pn.internet_gb, 2)} GB/Nacht` : rangeStr(sNet, eNet, 2)}</div>
+              <div class="metric-detail">${u.internet_gb !== null ? `${fmtDe(pn.internet_gb, 2)} GB/N` : rangeStr(parseDeNum(st.internet_gb), parseDeNum(en.internet_gb), 2)}</div>
             </div>
           </div>
-
-          ${noteHtml}
-          <div class="stay-foot">
-            ${costSummary}
-            <span style="font-size:11.5px; color:var(--muted);">
-              ${st.recorded_at ? 'Start: ' + escapeHtml(st.recorded_at.slice(0,16)) : ''}${st.recorded_at && en.recorded_at ? ' · ' : ''}${en.recorded_at ? 'Ende: ' + escapeHtml(en.recorded_at.slice(0,16)) : ''}
-            </span>
-          </div>
+          <div class="stay-foot">${costSummary}</div>
         </div>`;
     }).join('');
   }
@@ -761,221 +1142,133 @@
   function openReadingModal(bookingId) {
     const stay = (dashboardData.stays || []).find(s => s.booking_id === bookingId);
     if (!stay) return;
-    const hu = (dashboardData.tariffs || {}).heat_unit || 'kWh';
+    const t = (dashboardData && dashboardData.tariffs) || {};
+    const wu = t.warm_water_unit || 'kWh';
+    const hu = t.heat_unit || 'kWh';
     document.getElementById('editBookingId').value = bookingId;
     document.getElementById('editNights').value = stay.nights || 1;
     document.getElementById('modalGuestTitle').textContent = `📝 ${stay.guest_name}`;
-    document.getElementById('modalGuestSub').textContent = `${fmtDateShort(stay.valid_from)} – ${fmtDateShort(stay.valid_until)} (${stay.nights} ${stay.nights===1?'Nacht':'Nächte'})`;
+    document.getElementById('modalGuestSub').textContent = `${fmtDateShort(stay.valid_from)} – ${fmtDateShort(stay.valid_until)} (${stay.nights} N.)`;
+    document.getElementById('lblSWarm').textContent = `♨️ Warmwasser Start (${wu})`;
+    document.getElementById('lblEWarm').textContent = `♨️ Warmwasser Ende (${wu})`;
     document.getElementById('lblSHeat').textContent = `🔥 Wärme Start (${hu})`;
     document.getElementById('lblEHeat').textContent = `🔥 Wärme Ende (${hu})`;
 
-    const st = stay.start || {};
-    const en = stay.end || {};
+    const st = stay.start || {}, en = stay.end || {};
     const setVal = (id, v) => { document.getElementById(id).value = (v !== null && v !== undefined && v !== '') ? String(v).replace('.', ',') : ''; };
-    setVal('sCold', st.cold_water);
-    setVal('sWarm', st.warm_water);
-    setVal('sHeat', st.heat);
-    setVal('sNet',  st.internet_gb);
-    setVal('eCold', en.cold_water);
-    setVal('eWarm', en.warm_water);
-    setVal('eHeat', en.heat);
-    setVal('eNet',  en.internet_gb);
+    setVal('sCold', st.cold_water); setVal('sWarm', st.warm_water); setVal('sHeat', st.heat); setVal('sNet', st.internet_gb);
+    setVal('eCold', en.cold_water); setVal('eWarm', en.warm_water); setVal('eHeat', en.heat); setVal('eNet', en.internet_gb);
     document.getElementById('readingNote').value = stay.note || '';
-
     updateLivePreview();
     document.getElementById('readingModal').classList.add('open');
   }
 
-  function closeReadingModal() {
-    document.getElementById('readingModal').classList.remove('open');
-  }
+  function closeReadingModal() { document.getElementById('readingModal').classList.remove('open'); }
 
   function fillStartFromPrevious() {
     const lm = (dashboardData && dashboardData.latest_meters) || {};
     let filled = 0;
-    const setIf = (id, v) => {
-      if (v !== null && v !== undefined) {
-        document.getElementById(id).value = String(v).replace('.', ',');
-        filled++;
-      }
-    };
-    setIf('sCold', lm.cold_water);
-    setIf('sWarm', lm.warm_water);
-    setIf('sHeat', lm.heat);
-    setIf('sNet',  lm.internet_gb);
+    [['sCold', lm.cold_water], ['sWarm', lm.warm_water], ['sHeat', lm.heat], ['sNet', lm.internet_gb]].forEach(([id, v]) => {
+      if (v !== null && v !== undefined) { document.getElementById(id).value = String(v).replace('.', ','); filled++; }
+    });
     updateLivePreview();
-    showToast(filled ? `↩️ Letzte Zählerstände übernommen${lm.source_guest ? ' (' + lm.source_guest + ')' : ''}` : 'Noch kein vorheriger Endstand vorhanden');
+    showToast(filled ? '↩️ Letzte Zählerstände übernommen' : 'Noch kein vorheriger Endstand vorhanden');
   }
 
   function fillLiveInternet(side) {
     const gc = (dashboardData && dashboardData.gigacube_live) || {};
-    if (!gc.available || gc.total_gb === null) {
-      showToast('⚠️ Aktueller GigaCube-Zählerstand nicht verfügbar');
-      return;
-    }
-    const id = side === 'start' ? 'sNet' : 'eNet';
-    document.getElementById(id).value = String(gc.total_gb).replace('.', ',');
+    if (!gc.available || gc.total_gb === null) { showToast('⚠️ GigaCube-Stand nicht verfügbar'); return; }
+    document.getElementById(side === 'start' ? 'sNet' : 'eNet').value = String(gc.total_gb).replace('.', ',');
     updateLivePreview();
-    showToast(`📡 Aktueller GigaCube-Stand (${fmtDe(gc.total_gb, 2)} GB) eingetragen`);
+    showToast(`📡 GigaCube-Stand (${fmtDe(gc.total_gb, 2)} GB) eingetragen`);
   }
 
   function updateLivePreview() {
     const t = (dashboardData && dashboardData.tariffs) || {};
-    const hu = t.heat_unit || 'kWh';
+    const wu = t.warm_water_unit || 'kWh', hu = t.heat_unit || 'kWh';
     const nights = Math.max(1, Number(document.getElementById('editNights').value) || 1);
-    const diff = (sid, eid) => {
-      const a = parseDeNum(document.getElementById(sid).value);
-      const b = parseDeNum(document.getElementById(eid).value);
-      if (a === null || b === null) return null;
-      return Math.max(0, b - a);
-    };
-    const dCold = diff('sCold', 'eCold');
-    const dWarm = diff('sWarm', 'eWarm');
-    const dHeat = diff('sHeat', 'eHeat');
-    const dNet  = diff('sNet', 'eNet');
-
-    const lines = [];
-    let totalCost = 0;
-    let hasCost = false;
-    if (dCold !== null) {
-      const eur = dCold * (Number(t.cold_water_eur) || 0);
-      totalCost += eur; hasCost = true;
-      lines.push(`💧 Kaltwasser: <b>${fmtDe(dCold, 3)} m³</b> (${fmtDe(eur, 2)} €)`);
-    }
-    if (dWarm !== null) {
-      const eur = dWarm * (Number(t.warm_water_eur) || 0);
-      totalCost += eur; hasCost = true;
-      lines.push(`♨️ Warmwasser: <b>${fmtDe(dWarm, 3)} m³</b> (${fmtDe(eur, 2)} €)`);
-    }
-    if (dHeat !== null) {
-      const eur = dHeat * (Number(t.heat_eur) || 0);
-      totalCost += eur; hasCost = true;
-      lines.push(`🔥 Wärme: <b>${fmtDe(dHeat, 1)} ${escapeHtml(hu)}</b> (${fmtDe(eur, 2)} €)`);
-    }
-    if (dNet !== null) {
-      const eur = dNet * (Number(t.internet_eur) || 0);
-      totalCost += eur;
-      lines.push(`📶 WLAN: <b>${fmtDe(dNet, 2)} GB</b> (${fmtDe(dNet / nights, 2)} GB/Nacht)`);
-    }
-
-    const box = document.getElementById('livePreviewBox');
-    if (!lines.length) {
-      box.innerHTML = 'Trage Start- und End-Zählerstände ein, um Verbrauch & Nebenkosten sofort live zu sehen.';
-    } else {
-      const costLine = hasCost
-        ? `<div style="margin-top:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.12); color:#86efac; font-weight:700;">💶 Gesamt: ${fmtDe(totalCost, 2)} € · ${fmtDe(totalCost / nights, 2)} € / Nacht</div>`
-        : '';
-      box.innerHTML = lines.join('<br>') + costLine;
-    }
+    const diff = (aId, bId) => { const a = parseDeNum(document.getElementById(aId).value), b = parseDeNum(document.getElementById(bId).value); return (a !== null && b !== null) ? Math.max(0, b - a) : null; };
+    const dCold = diff('sCold', 'eCold'), dWarm = diff('sWarm', 'eWarm'), dHeat = diff('sHeat', 'eHeat'), dNet = diff('sNet', 'eNet');
+    const lines = []; let tot = 0, has = false;
+    if (dCold !== null) { const e = dCold*(Number(t.cold_water_eur)||0); tot+=e; has=true; lines.push(`💧 Kaltwasser: <b>${fmtDe(dCold,3)} m³</b> (${fmtDe(e,2)} €)`); }
+    if (dWarm !== null) { const e = dWarm*(Number(t.warm_water_eur)||0); tot+=e; has=true; lines.push(`♨️ Warmwasser: <b>${fmtDe(dWarm,2)} ${escapeHtml(wu)}</b> (${fmtDe(e,2)} €)`); }
+    if (dHeat !== null) { const e = dHeat*(Number(t.heat_eur)||0); tot+=e; has=true; lines.push(`🔥 Wärme: <b>${fmtDe(dHeat,1)} ${escapeHtml(hu)}</b> (${fmtDe(e,2)} €)`); }
+    if (dNet  !== null) { lines.push(`📶 WLAN: <b>${fmtDe(dNet,2)} GB</b> (${fmtDe(dNet/nights,2)} GB/N)`); }
+    document.getElementById('livePreviewBox').innerHTML = lines.length
+      ? lines.join('<br>') + (has ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.12);color:#86efac;font-weight:700;">💶 Gesamt: ${fmtDe(tot,2)} € · ${fmtDe(tot/nights,2)} €/Nacht</div>` : '')
+      : 'Trage Start- und End-Zählerstände ein, um Verbrauch & Kosten live zu sehen.';
   }
 
   async function saveReading() {
     const btn = document.getElementById('saveReadingBtn');
-    btn.disabled = true;
-    btn.textContent = '⏳ Speichere…';
+    btn.disabled = true; btn.textContent = '⏳ Speichere…';
     try {
-      const payload = {
-        admin_pin: adminPin,
-        booking_id: document.getElementById('editBookingId').value,
-        start: {
-          cold_water: parseDeNum(document.getElementById('sCold').value),
-          warm_water: parseDeNum(document.getElementById('sWarm').value),
-          heat: parseDeNum(document.getElementById('sHeat').value),
-          internet_gb: parseDeNum(document.getElementById('sNet').value)
-        },
-        end: {
-          cold_water: parseDeNum(document.getElementById('eCold').value),
-          warm_water: parseDeNum(document.getElementById('eWarm').value),
-          heat: parseDeNum(document.getElementById('eHeat').value),
-          internet_gb: parseDeNum(document.getElementById('eNet').value)
-        },
-        note: document.getElementById('readingNote').value.trim(),
-        carry_to_next: document.getElementById('carryToNextCheck').checked
-      };
       const res = await fetch(getApiEndpoint('host_save_reading'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          admin_pin: adminPin,
+          booking_id: document.getElementById('editBookingId').value,
+          start: { cold_water: parseDeNum(document.getElementById('sCold').value), warm_water: parseDeNum(document.getElementById('sWarm').value), heat: parseDeNum(document.getElementById('sHeat').value), internet_gb: parseDeNum(document.getElementById('sNet').value) },
+          end:   { cold_water: parseDeNum(document.getElementById('eCold').value), warm_water: parseDeNum(document.getElementById('eWarm').value), heat: parseDeNum(document.getElementById('eHeat').value), internet_gb: parseDeNum(document.getElementById('eNet').value) },
+          note: document.getElementById('readingNote').value.trim(),
+          carry_to_next: document.getElementById('carryToNextCheck').checked
+        })
       });
       const data = await res.json();
-      if (data.success) {
-        closeReadingModal();
-        showToast('✅ ' + (data.message || 'Gespeichert!'));
-        loadHostDashboard();
-      } else {
-        alert(data.error || 'Fehler beim Speichern');
-      }
-    } catch (e) {
-      alert('Netzwerkfehler beim Speichern');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = '💾 Speichern';
-    }
+      if (data.success) { closeReadingModal(); showToast('✅ ' + (data.message || 'Gespeichert!')); loadHostDashboard(); }
+      else alert(data.error || 'Fehler beim Speichern');
+    } catch (e) { alert('Netzwerkfehler'); }
+    finally { btn.disabled = false; btn.textContent = '💾 Speichern'; }
   }
 
   async function deleteCurrentReading() {
     if (!confirm('Zählerstände für diesen Aufenthalt wirklich zurücksetzen?')) return;
     try {
       const res = await fetch(getApiEndpoint('host_delete_reading'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ admin_pin: adminPin, booking_id: document.getElementById('editBookingId').value })
       });
       const data = await res.json();
-      if (data.success) {
-        closeReadingModal();
-        showToast('🗑️ Zählerstände zurückgesetzt');
-        loadHostDashboard();
-      }
-    } catch (e) {
-      alert('Netzwerkfehler');
-    }
+      if (data.success) { closeReadingModal(); showToast('🗑️ Zurückgesetzt'); loadHostDashboard(); }
+    } catch (e) { alert('Netzwerkfehler'); }
   }
 
+  // ==================== TARIFFS & CSV ====================
   function openTariffsModal() {
     const t = (dashboardData && dashboardData.tariffs) || {};
     document.getElementById('tCold').value = fmtDe(t.cold_water_eur ?? 4.80, 2);
-    document.getElementById('tWarm').value = fmtDe(t.warm_water_eur ?? 12.50, 2);
+    document.getElementById('tWarm').value = fmtDe(t.warm_water_eur ?? 0.16, 2);
+    document.getElementById('tWarmUnit').value = t.warm_water_unit || 'kWh';
     document.getElementById('tHeat').value = fmtDe(t.heat_eur ?? 0.16, 2);
     document.getElementById('tHeatUnit').value = t.heat_unit || 'kWh';
     document.getElementById('tNet').value = fmtDe(t.internet_eur ?? 0.00, 2);
     document.getElementById('tariffsModal').classList.add('open');
   }
-
-  function closeTariffsModal() {
-    document.getElementById('tariffsModal').classList.remove('open');
-  }
+  function closeTariffsModal() { document.getElementById('tariffsModal').classList.remove('open'); }
 
   async function saveTariffs() {
     try {
       const res = await fetch(getApiEndpoint('host_save_tariffs'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           admin_pin: adminPin,
           cold_water_eur: parseDeNum(document.getElementById('tCold').value),
           warm_water_eur: parseDeNum(document.getElementById('tWarm').value),
+          warm_water_unit: document.getElementById('tWarmUnit').value,
           heat_eur: parseDeNum(document.getElementById('tHeat').value),
           heat_unit: document.getElementById('tHeatUnit').value,
           internet_eur: parseDeNum(document.getElementById('tNet').value)
         })
       });
       const data = await res.json();
-      if (data.success) {
-        closeTariffsModal();
-        showToast('✅ Tarife gespeichert!');
-        loadHostDashboard();
-      } else {
-        alert(data.error || 'Fehler beim Speichern');
-      }
-    } catch (e) {
-      alert('Netzwerkfehler');
-    }
+      if (data.success) { closeTariffsModal(); showToast('✅ Tarife gespeichert!'); loadHostDashboard(); }
+      else alert(data.error || 'Fehler');
+    } catch (e) { alert('Netzwerkfehler'); }
   }
 
   function exportCsv() {
-    const url = getApiEndpoint(`host_export_csv&admin_pin=${encodeURIComponent(adminPin)}`);
-    window.open(url, '_blank');
+    const scope = activeTab === 'months' ? 'monthly' : 'stays';
+    window.open(getApiEndpoint(`host_export_csv&scope=${scope}&admin_pin=${encodeURIComponent(adminPin)}`), '_blank');
   }
 </script>
 </body>

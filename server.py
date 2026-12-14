@@ -9,6 +9,7 @@ Provides CORS-enabled API for GitHub Pages and proxies /fhem to local FHEM on po
 
 import base64
 import binascii
+import calendar
 import hashlib
 import http.server
 import html as html_lib
@@ -50,7 +51,8 @@ GIGACUBE_STATE_FILE = "/home/pi/gigacube_monitor/data/gigacube_state_0152.json"
 
 DEFAULT_TARIFFS = {
     "cold_water_eur": 4.80,
-    "warm_water_eur": 12.50,
+    "warm_water_eur": 0.16,
+    "warm_water_unit": "kWh",
     "heat_eur": 0.16,
     "heat_unit": "kWh",
     "internet_eur": 0.0
@@ -96,7 +98,7 @@ def _to_float_or_none(val):
         return None
 
 def load_consumption():
-    base = {"tariffs": dict(DEFAULT_TARIFFS), "readings": {}}
+    base = {"tariffs": dict(DEFAULT_TARIFFS), "readings": {}, "monthly": {}}
     if os.path.exists(CONSUMPTION_FILE):
         try:
             with open(CONSUMPTION_FILE, "r", encoding="utf-8") as f:
@@ -108,6 +110,8 @@ def load_consumption():
                 base["tariffs"] = t
                 if isinstance(raw.get("readings"), dict):
                     base["readings"] = raw["readings"]
+                if isinstance(raw.get("monthly"), dict):
+                    base["monthly"] = raw["monthly"]
         except Exception:
             pass
     return base
@@ -1131,6 +1135,10 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
                 self.handle_tv_launch_app(payload)
             elif action == "host_save_reading":
                 self.handle_host_save_reading(payload)
+            elif action == "host_save_month":
+                self.handle_host_save_month(payload)
+            elif action == "host_delete_month":
+                self.handle_host_delete_month(payload)
             elif action == "host_save_tariffs":
                 self.handle_host_save_tariffs(payload)
             elif action == "host_delete_reading":
@@ -2145,6 +2153,145 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
         }
         return stays, tariffs, latest_meters, gigacube_live, summary
 
+    def _build_host_months(self):
+        data = load_data()
+        cdata = load_consumption()
+        tariffs = cdata.get("tariffs", dict(DEFAULT_TARIFFS))
+        monthly_saved = cdata.get("monthly", {})
+
+        # Split every guest booking night-by-night into exact YYYY-MM buckets
+        month_guests = {}
+        for p in data.get("pins", []):
+            if not is_guest_booking(p):
+                continue
+            vf = p.get("valid_from", "")
+            vu = p.get("valid_until", "")
+            if not vf or not vu:
+                continue
+            try:
+                d1 = parse_iso(vf).date()
+                d2 = parse_iso(vu).date()
+            except Exception:
+                continue
+            if d2 <= d1:
+                d2 = d1 + timedelta(days=1)
+            per_month = {}
+            cur = d1
+            while cur < d2:
+                ym = "{0:04d}-{1:02d}".format(cur.year, cur.month)
+                per_month[ym] = per_month.get(ym, 0) + 1
+                cur = cur + timedelta(days=1)
+            gname = str(p.get("name", "Gast")).strip() or "Gast"
+            for ym, n_cnt in per_month.items():
+                month_guests.setdefault(ym, []).append({
+                    "name": gname,
+                    "nights": n_cnt,
+                    "checked_in": bool(p.get("checked_in_at"))
+                })
+
+        # Ensure current month, previous month, all booking months, and all saved UVI months are present
+        now = datetime.now()
+        cur_ym = "{0:04d}-{1:02d}".format(now.year, now.month)
+        prev_first = (now.replace(day=1) - timedelta(days=1))
+        prev_ym = "{0:04d}-{1:02d}".format(prev_first.year, prev_first.month)
+
+        all_yms = set(month_guests.keys()) | set(monthly_saved.keys()) | set([cur_ym, prev_ym])
+        valid_yms = sorted([ym for ym in all_yms if re.match(r"^\d{4}-\d{2}$", str(ym))], reverse=True)
+
+        c_rate = float(tariffs.get("cold_water_eur", DEFAULT_TARIFFS["cold_water_eur"]) or 0.0)
+        w_rate = float(tariffs.get("warm_water_eur", DEFAULT_TARIFFS["warm_water_eur"]) or 0.0)
+        h_rate = float(tariffs.get("heat_eur", DEFAULT_TARIFFS["heat_eur"]) or 0.0)
+        n_rate = float(tariffs.get("internet_eur", DEFAULT_TARIFFS["internet_eur"]) or 0.0)
+
+        month_names_de = (
+            "", "Januar", "Februar", "März", "April", "Mai", "Juni",
+            "Juli", "August", "September", "Oktober", "November", "Dezember"
+        )
+
+        months = []
+        tot_cold = 0.0
+        tot_warm = 0.0
+        tot_heat = 0.0
+        tot_net = 0.0
+        tot_cost = 0.0
+        tot_nights_measured = 0
+        measured_months = 0
+
+        for ym in valid_yms:
+            y_int, m_int = int(ym[:4]), int(ym[5:7])
+            days_in_month = calendar.monthrange(y_int, m_int)[1]
+            glist = month_guests.get(ym, [])
+            occ_nights = min(days_in_month, sum(g["nights"] for g in glist))
+            occ_pct = round((occ_nights / float(days_in_month)) * 100.0, 1)
+
+            rec = monthly_saved.get(ym) or {}
+            cold = _to_float_or_none(rec.get("cold_water"))
+            warm = _to_float_or_none(rec.get("warm_water"))
+            heat = _to_float_or_none(rec.get("heat"))
+            net = _to_float_or_none(rec.get("internet_gb"))
+
+            cost_cold = round(cold * c_rate, 2) if cold is not None else None
+            cost_warm = round(warm * w_rate, 2) if warm is not None else None
+            cost_heat = round(heat * h_rate, 2) if heat is not None else None
+            cost_net = round(net * n_rate, 2) if (net is not None and n_rate > 0) else (0.0 if net is not None else None)
+            parts = [x for x in (cost_cold, cost_warm, cost_heat, cost_net) if x is not None]
+            m_cost = round(sum(parts), 2) if parts else None
+
+            denom = float(occ_nights) if occ_nights > 0 else None
+            has_data = any(x is not None for x in (cold, warm, heat, net))
+            if has_data:
+                measured_months += 1
+                if cold is not None: tot_cold += cold
+                if warm is not None: tot_warm += warm
+                if heat is not None: tot_heat += heat
+                if net is not None: tot_net += net
+                if m_cost is not None:
+                    tot_cost += m_cost
+                    if occ_nights > 0:
+                        tot_nights_measured += occ_nights
+
+            months.append({
+                "month": ym,
+                "label": "{0} {1}".format(month_names_de[m_int], y_int),
+                "days_in_month": days_in_month,
+                "occupied_nights": occ_nights,
+                "occupancy_pct": occ_pct,
+                "guests": glist,
+                "has_data": has_data,
+                "cold_water": cold,
+                "warm_water": warm,
+                "heat": heat,
+                "internet_gb": net,
+                "note": rec.get("note", ""),
+                "updated_at": rec.get("updated_at", ""),
+                "per_night": {
+                    "cold_water_l": round((cold * 1000.0) / denom, 0) if (cold is not None and denom) else None,
+                    "warm_water": round(warm / denom, 2) if (warm is not None and denom) else None,
+                    "heat": round(heat / denom, 1) if (heat is not None and denom) else None,
+                    "cost_eur": round(m_cost / denom, 2) if (m_cost is not None and denom) else None
+                },
+                "costs": {
+                    "cold_water": cost_cold,
+                    "warm_water": cost_warm,
+                    "heat": cost_heat,
+                    "internet": cost_net,
+                    "total": m_cost,
+                    "per_night": round(m_cost / denom, 2) if (m_cost is not None and denom) else None
+                }
+            })
+
+        monthly_summary = {
+            "months_measured": measured_months,
+            "cold_water_total": round(tot_cold, 3),
+            "warm_water_total": round(tot_warm, 2),
+            "heat_total": round(tot_heat, 1),
+            "internet_total_gb": round(tot_net, 2),
+            "cost_total_eur": round(tot_cost, 2),
+            "cost_per_night_eur": round(tot_cost / float(tot_nights_measured), 2) if tot_nights_measured else None,
+            "nights_measured": tot_nights_measured
+        }
+        return months, monthly_summary
+
     def handle_host_dashboard(self, parsed):
         qs = urllib.parse.parse_qs(parsed.query)
         admin_pin = qs.get("admin_pin", [""])[0].strip()
@@ -2152,14 +2299,52 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json({"success": False, "error": "Nicht autorisiert"}, code=403)
             return
         stays, tariffs, latest_meters, gigacube_live, summary = self._build_host_stays()
+        months, monthly_summary = self._build_host_months()
         self.send_json({
             "success": True,
             "tariffs": tariffs,
             "gigacube_live": gigacube_live,
             "latest_meters": latest_meters,
             "summary": summary,
-            "stays": stays
+            "stays": stays,
+            "months": months,
+            "monthly_summary": monthly_summary
         })
+
+    def handle_host_save_month(self, payload):
+        admin_pin = str(payload.get("admin_pin", "")).strip()
+        if admin_pin not in ("04157", "octasias"):
+            self.send_json({"success": False, "error": "Nicht autorisiert"}, code=403)
+            return
+        ym = str(payload.get("month", "")).strip()
+        if not re.match(r"^\d{4}-\d{2}$", ym):
+            self.send_json({"success": False, "error": "Ungültiges Monatsformat (erwartet JJJJ-MM)"}, code=400)
+            return
+        cdata = load_consumption()
+        monthly = cdata.setdefault("monthly", {})
+        rec = monthly.get(ym) or {}
+        for field in ("cold_water", "warm_water", "heat", "internet_gb"):
+            if field in payload:
+                rec[field] = _to_float_or_none(payload.get(field))
+        if "note" in payload:
+            rec["note"] = str(payload.get("note", "")).strip()[:500]
+        rec["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        monthly[ym] = rec
+        cdata["monthly"] = monthly
+        save_consumption(cdata)
+        self.send_json({"success": True, "message": "Monatswerte für {0} gespeichert!".format(ym), "record": rec})
+
+    def handle_host_delete_month(self, payload):
+        admin_pin = str(payload.get("admin_pin", "")).strip()
+        if admin_pin not in ("04157", "octasias"):
+            self.send_json({"success": False, "error": "Nicht autorisiert"}, code=403)
+            return
+        ym = str(payload.get("month", "")).strip()
+        cdata = load_consumption()
+        if ym in cdata.get("monthly", {}):
+            del cdata["monthly"][ym]
+            save_consumption(cdata)
+        self.send_json({"success": True, "message": "Monatswerte zurückgesetzt"})
 
     def handle_host_save_reading(self, payload):
         admin_pin = str(payload.get("admin_pin", "")).strip()
@@ -2264,6 +2449,10 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
                 val = _to_float_or_none(payload.get(field))
                 if val is not None and val >= 0:
                     t[field] = val
+        if "warm_water_unit" in payload:
+            wu = str(payload.get("warm_water_unit", "kWh")).strip()
+            if wu in ("kWh", "m3", "m³"):
+                t["warm_water_unit"] = "m³" if wu in ("m3", "m³") else "kWh"
         if "heat_unit" in payload:
             hu = str(payload.get("heat_unit", "kWh")).strip()
             if hu in ("kWh", "MWh", "Einheiten"):
@@ -2293,8 +2482,11 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b"403 Unauthorized")
             return
+        scope = qs.get("scope", ["monthly"])[0].strip().lower()
         stays, tariffs, _, _, _ = self._build_host_stays()
+        months, _ = self._build_host_months()
         heat_unit = tariffs.get("heat_unit", "kWh")
+        warm_unit = tariffs.get("warm_water_unit", "kWh")
 
         def fmt_num(v, dec=2):
             if v is None:
@@ -2304,6 +2496,47 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
         def csv_esc(s):
             t = str(s or "").replace('"', '""').replace("\r", " ").replace("\n", " ")
             return '"{0}"'.format(t)
+
+        if scope == "monthly":
+            header = [
+                "Monat", "Belegte Naechte", "Tage im Monat", "Auslastung (%)",
+                "Kaltwasser (m3)", "Kaltwasser Kosten (EUR)",
+                "Warmwasser (" + warm_unit + ")", "Warmwasser Kosten (EUR)",
+                "Waerme (" + heat_unit + ")", "Waerme Kosten (EUR)",
+                "WLAN (GB)", "Gesamtkosten (EUR)", "Kosten pro belegte Nacht (EUR)",
+                "Gaeste im Monat", "Notiz"
+            ]
+            rows = [";".join(csv_esc(h) for h in header)]
+            for m in months:
+                c = m.get("costs") or {}
+                g_str = ", ".join("{0} ({1} N.)".format(g["name"], g["nights"]) for g in m.get("guests", []))
+                cols = [
+                    m.get("label", m.get("month", "")),
+                    str(m.get("occupied_nights", 0)),
+                    str(m.get("days_in_month", 30)),
+                    fmt_num(m.get("occupancy_pct"), 1),
+                    fmt_num(m.get("cold_water"), 3),
+                    fmt_num(c.get("cold_water"), 2),
+                    fmt_num(m.get("warm_water"), 2),
+                    fmt_num(c.get("warm_water"), 2),
+                    fmt_num(m.get("heat"), 1),
+                    fmt_num(c.get("heat"), 2),
+                    fmt_num(m.get("internet_gb"), 2),
+                    fmt_num(c.get("total"), 2),
+                    fmt_num(c.get("per_night"), 2),
+                    g_str,
+                    m.get("note", "")
+                ]
+                rows.append(";".join(csv_esc(x) for x in cols))
+            csv_bytes = ("\ufeff" + "\r\n".join(rows) + "\r\n").encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="stayinleipzig_monatsverbrauch.csv"')
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Content-Length", str(len(csv_bytes)))
+            self.end_headers()
+            self.wfile.write(csv_bytes)
+            return
 
         header = [
             "Gast", "Status", "Anreise", "Abreise", "Naechte",
