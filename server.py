@@ -2175,6 +2175,7 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
                 continue
             if d2 <= d1:
                 d2 = d1 + timedelta(days=1)
+            total_stay_nights = max(1, (d2 - d1).days)
             per_month = {}
             cur = d1
             while cur < d2:
@@ -2186,10 +2187,16 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
                 month_guests.setdefault(ym, []).append({
                     "name": gname,
                     "nights": n_cnt,
+                    "total_stay_nights": total_stay_nights,
+                    "valid_from": vf,
+                    "valid_until": vu,
                     "checked_in": bool(p.get("checked_in_at"))
                 })
 
-        # Ensure current month, previous month, all booking months, and all saved UVI months are present
+        # Sort guests chronologically inside each month
+        for ym in month_guests:
+            month_guests[ym].sort(key=lambda g: g.get("valid_from") or "")
+
         now = datetime.now()
         cur_ym = "{0:04d}-{1:02d}".format(now.year, now.month)
         prev_first = (now.replace(day=1) - timedelta(days=1))
@@ -2209,26 +2216,46 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
         )
 
         months = []
+        open_months = []
         tot_cold = 0.0
         tot_warm = 0.0
         tot_heat = 0.0
         tot_net = 0.0
         tot_cost = 0.0
         tot_nights_measured = 0
+        tot_days_measured = 0
+        tot_guests_measured = 0
         measured_months = 0
 
         for ym in valid_yms:
             y_int, m_int = int(ym[:4]), int(ym[5:7])
             days_in_month = calendar.monthrange(y_int, m_int)[1]
-            glist = month_guests.get(ym, [])
-            occ_nights = min(days_in_month, sum(g["nights"] for g in glist))
+            raw_glist = month_guests.get(ym, [])
+            total_guest_nights = sum(g["nights"] for g in raw_glist)
+            occ_nights = min(days_in_month, total_guest_nights)
             occ_pct = round((occ_nights / float(days_in_month)) * 100.0, 1)
+            guest_count = len(raw_glist)
 
             rec = monthly_saved.get(ym) or {}
             cold = _to_float_or_none(rec.get("cold_water"))
             warm = _to_float_or_none(rec.get("warm_water"))
             heat = _to_float_or_none(rec.get("heat"))
             net = _to_float_or_none(rec.get("internet_gb"))
+
+            has_data = any(x is not None for x in (cold, warm, heat, net))
+
+            if not has_data:
+                # Only expose current & past months (never future placeholders) as quick-pick candidates in modal
+                if ym <= cur_ym:
+                    open_months.append({
+                        "month": ym,
+                        "label": "{0} {1}".format(month_names_de[m_int], y_int),
+                        "days_in_month": days_in_month,
+                        "occupied_nights": occ_nights,
+                        "occupancy_pct": occ_pct,
+                        "guest_count": guest_count
+                    })
+                continue
 
             cost_cold = round(cold * c_rate, 2) if cold is not None else None
             cost_warm = round(warm * w_rate, 2) if warm is not None else None
@@ -2237,18 +2264,76 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             parts = [x for x in (cost_cold, cost_warm, cost_heat, cost_net) if x is not None]
             m_cost = round(sum(parts), 2) if parts else None
 
-            denom = float(occ_nights) if occ_nights > 0 else None
-            has_data = any(x is not None for x in (cold, warm, heat, net))
-            if has_data:
-                measured_months += 1
-                if cold is not None: tot_cold += cold
-                if warm is not None: tot_warm += warm
-                if heat is not None: tot_heat += heat
-                if net is not None: tot_net += net
-                if m_cost is not None:
-                    tot_cost += m_cost
-                    if occ_nights > 0:
-                        tot_nights_measured += occ_nights
+            denom_night = float(occ_nights) if occ_nights > 0 else None
+            denom_day = float(days_in_month)
+            denom_guest = float(guest_count) if guest_count > 0 else None
+            share_denom = float(total_guest_nights) if total_guest_nights > 0 else None
+
+            per_night = {
+                "cold_water_m3": round(cold / denom_night, 3) if (cold is not None and denom_night) else None,
+                "cold_water_l": round((cold * 1000.0) / denom_night, 0) if (cold is not None and denom_night) else None,
+                "warm_water": round(warm / denom_night, 2) if (warm is not None and denom_night) else None,
+                "heat": round(heat / denom_night, 2) if (heat is not None and denom_night) else None,
+                "internet_gb": round(net / denom_night, 2) if (net is not None and denom_night) else None,
+                "cost_eur": round(m_cost / denom_night, 2) if (m_cost is not None and denom_night) else None
+            }
+            per_calendar_day = {
+                "cold_water_m3": round(cold / denom_day, 3) if cold is not None else None,
+                "cold_water_l": round((cold * 1000.0) / denom_day, 0) if cold is not None else None,
+                "warm_water": round(warm / denom_day, 2) if warm is not None else None,
+                "heat": round(heat / denom_day, 2) if heat is not None else None,
+                "internet_gb": round(net / denom_day, 2) if net is not None else None,
+                "cost_eur": round(m_cost / denom_day, 2) if m_cost is not None else None
+            }
+            per_guest_avg = {
+                "nights_avg": round(total_guest_nights / denom_guest, 1) if denom_guest else None,
+                "cold_water_m3": round(cold / denom_guest, 3) if (cold is not None and denom_guest) else None,
+                "cold_water_l": round((cold * 1000.0) / denom_guest, 0) if (cold is not None and denom_guest) else None,
+                "warm_water": round(warm / denom_guest, 2) if (warm is not None and denom_guest) else None,
+                "heat": round(heat / denom_guest, 1) if (heat is not None and denom_guest) else None,
+                "internet_gb": round(net / denom_guest, 2) if (net is not None and denom_guest) else None,
+                "cost_eur": round(m_cost / denom_guest, 2) if (m_cost is not None and denom_guest) else None
+            }
+
+            # Proportional per-guest breakdown based on nights in this month
+            glist = []
+            for g in raw_glist:
+                gn = g["nights"]
+                share = (gn / share_denom) if share_denom else 0.0
+                g_cold = round(cold * share, 3) if (cold is not None and share_denom) else None
+                g_cold_l = round(cold * 1000.0 * share, 0) if (cold is not None and share_denom) else None
+                g_warm = round(warm * share, 2) if (warm is not None and share_denom) else None
+                g_heat = round(heat * share, 1) if (heat is not None and share_denom) else None
+                g_net = round(net * share, 2) if (net is not None and share_denom) else None
+                g_cost = round(m_cost * share, 2) if (m_cost is not None and share_denom) else None
+                glist.append({
+                    "name": g["name"],
+                    "nights": gn,
+                    "total_stay_nights": g["total_stay_nights"],
+                    "valid_from": g["valid_from"],
+                    "valid_until": g["valid_until"],
+                    "checked_in": g["checked_in"],
+                    "share_pct": round(share * 100.0, 1) if share_denom else 0.0,
+                    "allocated": {
+                        "cold_water_m3": g_cold,
+                        "cold_water_l": g_cold_l,
+                        "warm_water": g_warm,
+                        "heat": g_heat,
+                        "internet_gb": g_net,
+                        "cost_eur": g_cost
+                    }
+                })
+
+            measured_months += 1
+            tot_days_measured += days_in_month
+            tot_guests_measured += guest_count
+            if occ_nights > 0:
+                tot_nights_measured += occ_nights
+            if cold is not None: tot_cold += cold
+            if warm is not None: tot_warm += warm
+            if heat is not None: tot_heat += heat
+            if net is not None: tot_net += net
+            if m_cost is not None: tot_cost += m_cost
 
             months.append({
                 "month": ym,
@@ -2256,41 +2341,55 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
                 "days_in_month": days_in_month,
                 "occupied_nights": occ_nights,
                 "occupancy_pct": occ_pct,
+                "guest_count": guest_count,
                 "guests": glist,
-                "has_data": has_data,
+                "has_data": True,
                 "cold_water": cold,
                 "warm_water": warm,
                 "heat": heat,
                 "internet_gb": net,
                 "note": rec.get("note", ""),
                 "updated_at": rec.get("updated_at", ""),
-                "per_night": {
-                    "cold_water_l": round((cold * 1000.0) / denom, 0) if (cold is not None and denom) else None,
-                    "warm_water": round(warm / denom, 2) if (warm is not None and denom) else None,
-                    "heat": round(heat / denom, 1) if (heat is not None and denom) else None,
-                    "cost_eur": round(m_cost / denom, 2) if (m_cost is not None and denom) else None
-                },
+                "per_night": per_night,
+                "per_calendar_day": per_calendar_day,
+                "per_guest_avg": per_guest_avg,
                 "costs": {
                     "cold_water": cost_cold,
                     "warm_water": cost_warm,
                     "heat": cost_heat,
                     "internet": cost_net,
                     "total": m_cost,
-                    "per_night": round(m_cost / denom, 2) if (m_cost is not None and denom) else None
+                    "per_night": per_night["cost_eur"],
+                    "per_day": per_calendar_day["cost_eur"],
+                    "per_guest": per_guest_avg["cost_eur"]
                 }
             })
 
+        n_den = float(tot_nights_measured) if tot_nights_measured > 0 else None
+        d_den = float(tot_days_measured) if tot_days_measured > 0 else None
+        g_den = float(tot_guests_measured) if tot_guests_measured > 0 else None
+
         monthly_summary = {
             "months_measured": measured_months,
+            "nights_measured": tot_nights_measured,
+            "calendar_days_measured": tot_days_measured,
+            "guests_measured": tot_guests_measured,
             "cold_water_total": round(tot_cold, 3),
             "warm_water_total": round(tot_warm, 2),
             "heat_total": round(tot_heat, 1),
             "internet_total_gb": round(tot_net, 2),
             "cost_total_eur": round(tot_cost, 2),
-            "cost_per_night_eur": round(tot_cost / float(tot_nights_measured), 2) if tot_nights_measured else None,
-            "nights_measured": tot_nights_measured
+            "cold_water_l_per_night": round((tot_cold * 1000.0) / n_den, 0) if n_den else None,
+            "warm_water_per_night": round(tot_warm / n_den, 2) if n_den else None,
+            "heat_per_night": round(tot_heat / n_den, 1) if n_den else None,
+            "cost_per_night_eur": round(tot_cost / n_den, 2) if n_den else None,
+            "cold_water_l_per_day": round((tot_cold * 1000.0) / d_den, 0) if d_den else None,
+            "warm_water_per_day": round(tot_warm / d_den, 2) if d_den else None,
+            "heat_per_day": round(tot_heat / d_den, 1) if d_den else None,
+            "cost_per_day_eur": round(tot_cost / d_den, 2) if d_den else None,
+            "cost_per_guest_eur": round(tot_cost / g_den, 2) if g_den else None
         }
-        return months, monthly_summary
+        return months, open_months, monthly_summary
 
     def handle_host_dashboard(self, parsed):
         qs = urllib.parse.parse_qs(parsed.query)
@@ -2299,7 +2398,7 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json({"success": False, "error": "Nicht autorisiert"}, code=403)
             return
         stays, tariffs, latest_meters, gigacube_live, summary = self._build_host_stays()
-        months, monthly_summary = self._build_host_months()
+        months, open_months, monthly_summary = self._build_host_months()
         self.send_json({
             "success": True,
             "tariffs": tariffs,
@@ -2308,6 +2407,7 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             "summary": summary,
             "stays": stays,
             "months": months,
+            "open_months": open_months,
             "monthly_summary": monthly_summary
         })
 
@@ -2484,7 +2584,7 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             return
         scope = qs.get("scope", ["monthly"])[0].strip().lower()
         stays, tariffs, _, _, _ = self._build_host_stays()
-        months, _ = self._build_host_months()
+        months, _, _ = self._build_host_months()
         heat_unit = tariffs.get("heat_unit", "kWh")
         warm_unit = tariffs.get("warm_water_unit", "kWh")
 
@@ -2499,32 +2599,49 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
 
         if scope == "monthly":
             header = [
-                "Monat", "Belegte Naechte", "Tage im Monat", "Auslastung (%)",
-                "Kaltwasser (m3)", "Kaltwasser Kosten (EUR)",
-                "Warmwasser (" + warm_unit + ")", "Warmwasser Kosten (EUR)",
-                "Waerme (" + heat_unit + ")", "Waerme Kosten (EUR)",
-                "WLAN (GB)", "Gesamtkosten (EUR)", "Kosten pro belegte Nacht (EUR)",
-                "Gaeste im Monat", "Notiz"
+                "Monat", "Gaeste", "Belegte Naechte", "Tage im Monat", "Auslastung (%)",
+                "Kaltwasser (m3)", "Kaltwasser / Gasttag (L)", "Kaltwasser / Kalendertag (L)",
+                "Warmwasser (" + warm_unit + ")", "Warmwasser / Gasttag (" + warm_unit + ")", "Warmwasser / Kalendertag (" + warm_unit + ")",
+                "Waerme (" + heat_unit + ")", "Waerme / Gasttag (" + heat_unit + ")", "Waerme / Kalendertag (" + heat_unit + ")",
+                "Gesamtkosten (EUR)", "EUR / Gasttag", "EUR / Kalendertag", "EUR / Gast (Schnitt)",
+                "Anteilige Gaeste-Aufteilung", "Notiz"
             ]
             rows = [";".join(csv_esc(h) for h in header)]
             for m in months:
                 c = m.get("costs") or {}
-                g_str = ", ".join("{0} ({1} N.)".format(g["name"], g["nights"]) for g in m.get("guests", []))
+                pn = m.get("per_night") or {}
+                pd = m.get("per_calendar_day") or {}
+                pg = m.get("per_guest_avg") or {}
+                g_parts = []
+                for g in m.get("guests", []):
+                    al = g.get("allocated") or {}
+                    g_parts.append("{0} ({1} N.: {2} m3 / {3} {4} / {5} {6} / {7} EUR)".format(
+                        g["name"], g["nights"],
+                        fmt_num(al.get("cold_water_m3"), 2),
+                        fmt_num(al.get("warm_water"), 1), warm_unit,
+                        fmt_num(al.get("heat"), 1), heat_unit,
+                        fmt_num(al.get("cost_eur"), 2)
+                    ))
                 cols = [
                     m.get("label", m.get("month", "")),
+                    str(m.get("guest_count", 0)),
                     str(m.get("occupied_nights", 0)),
                     str(m.get("days_in_month", 30)),
                     fmt_num(m.get("occupancy_pct"), 1),
                     fmt_num(m.get("cold_water"), 3),
-                    fmt_num(c.get("cold_water"), 2),
+                    fmt_num(pn.get("cold_water_l"), 0),
+                    fmt_num(pd.get("cold_water_l"), 0),
                     fmt_num(m.get("warm_water"), 2),
-                    fmt_num(c.get("warm_water"), 2),
+                    fmt_num(pn.get("warm_water"), 2),
+                    fmt_num(pd.get("warm_water"), 2),
                     fmt_num(m.get("heat"), 1),
-                    fmt_num(c.get("heat"), 2),
-                    fmt_num(m.get("internet_gb"), 2),
+                    fmt_num(pn.get("heat"), 2),
+                    fmt_num(pd.get("heat"), 2),
                     fmt_num(c.get("total"), 2),
-                    fmt_num(c.get("per_night"), 2),
-                    g_str,
+                    fmt_num(pn.get("cost_eur"), 2),
+                    fmt_num(pd.get("cost_eur"), 2),
+                    fmt_num(pg.get("cost_eur"), 2),
+                    " | ".join(g_parts),
                     m.get("note", "")
                 ]
                 rows.append(";".join(csv_esc(x) for x in cols))
