@@ -45,6 +45,16 @@ os.chdir(BASE_DIR)
 PINS_FILE = os.path.join(BASE_DIR, "pins.json")
 LOG_FILE = os.path.join(BASE_DIR, "access_log.json")
 RATE_FILE = os.path.join(BASE_DIR, "ratelimit.json")
+CONSUMPTION_FILE = os.path.join(BASE_DIR, "consumption.json")
+GIGACUBE_STATE_FILE = "/home/pi/gigacube_monitor/data/gigacube_state_0152.json"
+
+DEFAULT_TARIFFS = {
+    "cold_water_eur": 4.80,
+    "warm_water_eur": 12.50,
+    "heat_eur": 0.16,
+    "heat_unit": "kWh",
+    "internet_eur": 0.0
+}
 
 def parse_iso(dt_str):
     if not dt_str:
@@ -73,6 +83,191 @@ def load_data():
 def save_data(data):
     with open(PINS_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
+
+def _to_float_or_none(val):
+    if val is None or val == "":
+        return None
+    try:
+        s = str(val).strip().replace(",", ".")
+        if not s:
+            return None
+        return round(float(s), 4)
+    except Exception:
+        return None
+
+def load_consumption():
+    base = {"tariffs": dict(DEFAULT_TARIFFS), "readings": {}}
+    if os.path.exists(CONSUMPTION_FILE):
+        try:
+            with open(CONSUMPTION_FILE, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            if isinstance(raw, dict):
+                t = dict(DEFAULT_TARIFFS)
+                if isinstance(raw.get("tariffs"), dict):
+                    t.update(raw["tariffs"])
+                base["tariffs"] = t
+                if isinstance(raw.get("readings"), dict):
+                    base["readings"] = raw["readings"]
+        except Exception:
+            pass
+    return base
+
+def save_consumption(cdata):
+    with open(CONSUMPTION_FILE, "w", encoding="utf-8") as f:
+        json.dump(cdata, f, indent=2, ensure_ascii=False)
+
+def read_gigacube_live():
+    out = {
+        "available": False,
+        "total_gb": None,
+        "remaining_mb": None,
+        "total_refills": None,
+        "refills_today": None,
+        "updated_at": None
+    }
+    try:
+        if os.path.exists(GIGACUBE_STATE_FILE):
+            with open(GIGACUBE_STATE_FILE, "r", encoding="utf-8") as f:
+                st = json.load(f)
+            rb = st.get("last_router_bytes")
+            if rb is not None:
+                out["total_gb"] = round(float(rb) / (1024.0 ** 3), 2)
+                out["available"] = True
+            if st.get("current_remaining_mb") is not None:
+                out["remaining_mb"] = round(float(st.get("current_remaining_mb")), 1)
+            if st.get("total_refills") is not None:
+                out["total_refills"] = int(st.get("total_refills"))
+            if st.get("refills_today") is not None:
+                out["refills_today"] = int(st.get("refills_today"))
+            mtime = os.path.getmtime(GIGACUBE_STATE_FILE)
+            out["updated_at"] = datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M:%S")
+    except Exception:
+        pass
+    return out
+
+def auto_capture_checkin_internet(entry):
+    """Silently record GigaCube total GB as start reading on a guest's first check-in."""
+    gc = read_gigacube_live()
+    if not gc.get("available") or gc.get("total_gb") is None:
+        return
+    bid = str(entry.get("booking_id") or ("PIN-" + str(entry.get("pin", "")))).strip()
+    if not bid:
+        return
+    cdata = load_consumption()
+    rec = cdata["readings"].get(bid) or {
+        "booking_id": bid,
+        "guest_name": entry.get("name", "Gast"),
+        "valid_from": entry.get("valid_from", ""),
+        "valid_until": entry.get("valid_until", ""),
+        "start": {},
+        "end": {},
+        "note": ""
+    }
+    start = rec.setdefault("start", {})
+    if start.get("internet_gb") is None:
+        start["internet_gb"] = gc["total_gb"]
+        start["internet_auto"] = True
+        if not start.get("recorded_at"):
+            start["recorded_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        cdata["readings"][bid] = rec
+        save_consumption(cdata)
+
+def compute_stay_metrics(entry, rec, tariffs, gigacube_live=None):
+    now = datetime.now()
+    vf = entry.get("valid_from", "")
+    vu = entry.get("valid_until", "")
+    nights = 1
+    status = "planned"
+    try:
+        d1 = parse_iso(vf)
+        d2 = parse_iso(vu)
+        nights = max(1, (d2.date() - d1.date()).days)
+        if d1 <= now <= d2:
+            status = "active"
+        elif now > d2:
+            status = "completed"
+        else:
+            status = "planned"
+    except Exception:
+        pass
+
+    start = (rec or {}).get("start") or {}
+    end = (rec or {}).get("end") or {}
+
+    def diff_metric(key, live_fallback=None):
+        s_val = _to_float_or_none(start.get(key))
+        e_val = _to_float_or_none(end.get(key))
+        is_live = False
+        if e_val is None and live_fallback is not None and s_val is not None and status == "active":
+            e_val = live_fallback
+            is_live = True
+        if s_val is not None and e_val is not None:
+            delta = round(e_val - s_val, 3)
+            if delta < 0:
+                delta = 0.0
+            return delta, is_live
+        return None, False
+
+    cold_used, _ = diff_metric("cold_water")
+    warm_used, _ = diff_metric("warm_water")
+    heat_used, _ = diff_metric("heat")
+    live_gb = (gigacube_live or {}).get("total_gb") if status == "active" else None
+    net_used, net_is_live = diff_metric("internet_gb", live_fallback=live_gb)
+
+    c_rate = float(tariffs.get("cold_water_eur", DEFAULT_TARIFFS["cold_water_eur"]) or 0.0)
+    w_rate = float(tariffs.get("warm_water_eur", DEFAULT_TARIFFS["warm_water_eur"]) or 0.0)
+    h_rate = float(tariffs.get("heat_eur", DEFAULT_TARIFFS["heat_eur"]) or 0.0)
+    n_rate = float(tariffs.get("internet_eur", DEFAULT_TARIFFS["internet_eur"]) or 0.0)
+
+    cost_cold = round(cold_used * c_rate, 2) if cold_used is not None else None
+    cost_warm = round(warm_used * w_rate, 2) if warm_used is not None else None
+    cost_heat = round(heat_used * h_rate, 2) if heat_used is not None else None
+    cost_net = round(net_used * n_rate, 2) if (net_used is not None and n_rate > 0) else (0.0 if net_used is not None else None)
+
+    cost_parts = [x for x in (cost_cold, cost_warm, cost_heat, cost_net) if x is not None]
+    total_cost = round(sum(cost_parts), 2) if cost_parts else None
+    cost_per_night = round(total_cost / float(nights), 2) if total_cost is not None else None
+
+    water_total = None
+    if cold_used is not None or warm_used is not None:
+        water_total = round((cold_used or 0.0) + (warm_used or 0.0), 3)
+
+    return {
+        "booking_id": str(entry.get("booking_id") or ("PIN-" + str(entry.get("pin", "")))),
+        "guest_name": entry.get("name", "Gast"),
+        "salutation": entry.get("salutation", "auto"),
+        "valid_from": vf,
+        "valid_until": vu,
+        "checked_in_at": entry.get("checked_in_at"),
+        "nights": nights,
+        "status": status,
+        "start": start,
+        "end": end,
+        "note": (rec or {}).get("note", ""),
+        "usage": {
+            "cold_water": cold_used,
+            "warm_water": warm_used,
+            "water_total": water_total,
+            "heat": heat_used,
+            "internet_gb": net_used,
+            "internet_is_live": net_is_live
+        },
+        "per_night": {
+            "cold_water": round(cold_used / float(nights), 3) if cold_used is not None else None,
+            "warm_water": round(warm_used / float(nights), 3) if warm_used is not None else None,
+            "water_total": round(water_total / float(nights), 3) if water_total is not None else None,
+            "heat": round(heat_used / float(nights), 2) if heat_used is not None else None,
+            "internet_gb": round(net_used / float(nights), 2) if net_used is not None else None
+        },
+        "costs": {
+            "cold_water": cost_cold,
+            "warm_water": cost_warm,
+            "heat": cost_heat,
+            "internet": cost_net,
+            "total": total_cost,
+            "per_night": cost_per_night
+        }
+    }
 
 def ensure_ical_token(data=None):
     own_load = (data is None)
@@ -794,6 +989,9 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
         elif parsed.path in ("/tv", "/tv/", "/tv.html"):
             self.path = "/tv.html"
             super().do_GET()
+        elif parsed.path in ("/gastgeber", "/gastgeber/", "/gastgeber.html"):
+            self.path = "/gastgeber.html"
+            super().do_GET()
         elif parsed.path in ("/admin", "/admin/", "/admin.html", "/admin.php"):
             qs_dict = urllib.parse.parse_qs(parsed.query)
             if qs_dict.get("code") or qs_dict.get("pin"):
@@ -821,6 +1019,7 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             "Allow: /api.php\n"
             "Disallow: /fhem\n"
             "Disallow: /admin\n"
+            "Disallow: /gastgeber\n"
         ).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -869,7 +1068,7 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             if action == "cleaning_ical":
                 self.handle_cleaning_ical(parsed, head_only=True)
                 return
-        if parsed.path in ("/", "/mechler", "/mechler/", "/tv", "/tv/", "/admin", "/admin/"):
+        if parsed.path in ("/", "/mechler", "/mechler/", "/tv", "/tv/", "/admin", "/admin/", "/gastgeber", "/gastgeber/"):
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
@@ -930,6 +1129,12 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
                 self.handle_admin_tv_settings(payload)
             elif action == "tv_launch_app":
                 self.handle_tv_launch_app(payload)
+            elif action == "host_save_reading":
+                self.handle_host_save_reading(payload)
+            elif action == "host_save_tariffs":
+                self.handle_host_save_tariffs(payload)
+            elif action == "host_delete_reading":
+                self.handle_host_delete_reading(payload)
             else:
                 self.handle_open(payload)
         else:
@@ -998,6 +1203,12 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             return
         if action == "tv_status":
             self.handle_tv_status(parsed)
+            return
+        if action == "host_dashboard":
+            self.handle_host_dashboard(parsed)
+            return
+        if action == "host_export_csv":
+            self.handle_host_export_csv(parsed)
             return
         pin = qs.get("pin", [""])[0].strip()
         self.verify_pin_response(pin)
@@ -1106,6 +1317,13 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
 
             log_msg = "{0} geöffnet".format(door_name) + (" (Erster Check-in)" if is_first else "")
             log_access(ip, pin, entry.get("name", "Gast"), door, True, log_msg)
+
+            # Auto-capture GigaCube router GB on first guest check-in (fully guarded)
+            try:
+                if is_guest and is_first:
+                    auto_capture_checkin_internet(entry)
+            except Exception:
+                pass
 
             # Auto Wake-on-LAN & TV Welcome ONLY ONCE per guest booking on first check-in
             # Never wakes on repeat door opens, never wakes on Master/Admin PIN, and never breaks check-in
@@ -1817,6 +2035,326 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
             data["pins"] = [p for p in data.get("pins", []) if str(p.get("pin")) != target_pin]
         save_data(data)
         self.send_json({"success": True, "message": "PIN geloescht"})
+
+    def _build_host_stays(self):
+        data = load_data()
+        cdata = load_consumption()
+        tariffs = cdata.get("tariffs", dict(DEFAULT_TARIFFS))
+        readings = cdata.get("readings", {})
+        gigacube_live = read_gigacube_live()
+
+        seen_bids = set()
+        stays = []
+        for p in data.get("pins", []):
+            if not is_guest_booking(p):
+                continue
+            bid = str(p.get("booking_id") or ("PIN-" + str(p.get("pin", ""))))
+            seen_bids.add(bid)
+            rec = readings.get(bid)
+            stays.append(compute_stay_metrics(p, rec, tariffs, gigacube_live))
+
+        # Preserve historical consumption entries even if booking was later deleted from pins.json
+        for bid, rec in readings.items():
+            if bid in seen_bids or not isinstance(rec, dict):
+                continue
+            pseudo = {
+                "booking_id": bid,
+                "name": rec.get("guest_name", "Gast"),
+                "valid_from": rec.get("valid_from", ""),
+                "valid_until": rec.get("valid_until", ""),
+                "active": True,
+                "role": "guest"
+            }
+            stays.append(compute_stay_metrics(pseudo, rec, tariffs, gigacube_live))
+
+        # Sort: active first, then by valid_from descending
+        status_rank = {"active": 0, "completed": 1, "planned": 2}
+        stays.sort(key=lambda s: (status_rank.get(s["status"], 3), s.get("valid_from") or ""), reverse=False)
+        # Keep active at top, then newest stays first
+        active_stays = [s for s in stays if s["status"] == "active"]
+        other_stays = [s for s in stays if s["status"] != "active"]
+        other_stays.sort(key=lambda s: s.get("valid_from") or "", reverse=True)
+        stays = active_stays + other_stays
+
+        # Find latest known meter readings (prefer latest checkout end, else latest start) for 1-click carryover
+        latest_meters = {"cold_water": None, "warm_water": None, "heat": None, "internet_gb": gigacube_live.get("total_gb"), "source_guest": ""}
+        chronological = sorted(stays, key=lambda s: s.get("valid_until") or s.get("valid_from") or "", reverse=True)
+        for key in ("cold_water", "warm_water", "heat"):
+            for s in chronological:
+                val = _to_float_or_none((s.get("end") or {}).get(key))
+                if val is None:
+                    val = _to_float_or_none((s.get("start") or {}).get(key))
+                if val is not None:
+                    latest_meters[key] = val
+                    if not latest_meters["source_guest"]:
+                        latest_meters["source_guest"] = s.get("guest_name", "")
+                    break
+
+        # Totals & averages
+        tot_cold = 0.0
+        tot_warm = 0.0
+        tot_heat = 0.0
+        tot_net = 0.0
+        tot_cost = 0.0
+        nights_water = 0
+        nights_heat = 0
+        nights_net = 0
+        nights_cost = 0
+        measured_count = 0
+
+        for s in stays:
+            u = s["usage"]
+            c = s["costs"]
+            n = s["nights"]
+            has_any = False
+            if u["cold_water"] is not None:
+                tot_cold += u["cold_water"]
+                has_any = True
+            if u["warm_water"] is not None:
+                tot_warm += u["warm_water"]
+                has_any = True
+            if u["water_total"] is not None:
+                nights_water += n
+            if u["heat"] is not None:
+                tot_heat += u["heat"]
+                nights_heat += n
+                has_any = True
+            if u["internet_gb"] is not None:
+                tot_net += u["internet_gb"]
+                nights_net += n
+                has_any = True
+            if c["total"] is not None:
+                tot_cost += c["total"]
+                nights_cost += n
+            if has_any:
+                measured_count += 1
+
+        summary = {
+            "stays_total": len(stays),
+            "stays_measured": measured_count,
+            "cold_water_total": round(tot_cold, 3),
+            "warm_water_total": round(tot_warm, 3),
+            "water_total": round(tot_cold + tot_warm, 3),
+            "water_per_night": round((tot_cold + tot_warm) / float(nights_water), 3) if nights_water else None,
+            "heat_total": round(tot_heat, 2),
+            "heat_per_night": round(tot_heat / float(nights_heat), 2) if nights_heat else None,
+            "internet_total_gb": round(tot_net, 2),
+            "internet_per_night_gb": round(tot_net / float(nights_net), 2) if nights_net else None,
+            "cost_total_eur": round(tot_cost, 2),
+            "cost_per_night_eur": round(tot_cost / float(nights_cost), 2) if nights_cost else None
+        }
+        return stays, tariffs, latest_meters, gigacube_live, summary
+
+    def handle_host_dashboard(self, parsed):
+        qs = urllib.parse.parse_qs(parsed.query)
+        admin_pin = qs.get("admin_pin", [""])[0].strip()
+        if admin_pin not in ("04157", "octasias"):
+            self.send_json({"success": False, "error": "Nicht autorisiert"}, code=403)
+            return
+        stays, tariffs, latest_meters, gigacube_live, summary = self._build_host_stays()
+        self.send_json({
+            "success": True,
+            "tariffs": tariffs,
+            "gigacube_live": gigacube_live,
+            "latest_meters": latest_meters,
+            "summary": summary,
+            "stays": stays
+        })
+
+    def handle_host_save_reading(self, payload):
+        admin_pin = str(payload.get("admin_pin", "")).strip()
+        if admin_pin not in ("04157", "octasias"):
+            self.send_json({"success": False, "error": "Nicht autorisiert"}, code=403)
+            return
+        bid = str(payload.get("booking_id", "")).strip()
+        if not bid:
+            self.send_json({"success": False, "error": "booking_id fehlt"}, code=400)
+            return
+
+        data = load_data()
+        guest_entry = None
+        for p in data.get("pins", []):
+            p_bid = str(p.get("booking_id") or ("PIN-" + str(p.get("pin", ""))))
+            if p_bid == bid:
+                guest_entry = p
+                break
+
+        cdata = load_consumption()
+        rec = cdata["readings"].get(bid) or {
+            "booking_id": bid,
+            "guest_name": (guest_entry or {}).get("name") or str(payload.get("guest_name", "Gast")),
+            "valid_from": (guest_entry or {}).get("valid_from") or str(payload.get("valid_from", "")),
+            "valid_until": (guest_entry or {}).get("valid_until") or str(payload.get("valid_until", "")),
+            "start": {},
+            "end": {},
+            "note": ""
+        }
+        if guest_entry:
+            rec["guest_name"] = guest_entry.get("name", rec.get("guest_name", "Gast"))
+            rec["valid_from"] = guest_entry.get("valid_from", rec.get("valid_from", ""))
+            rec["valid_until"] = guest_entry.get("valid_until", rec.get("valid_until", ""))
+
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        for side in ("start", "end"):
+            if isinstance(payload.get(side), dict):
+                src = payload[side]
+                dst = rec.setdefault(side, {})
+                changed = False
+                for field in ("cold_water", "warm_water", "heat", "internet_gb"):
+                    if field in src:
+                        dst[field] = _to_float_or_none(src.get(field))
+                        changed = True
+                if changed:
+                    dst["recorded_at"] = now_str
+
+        if "note" in payload:
+            rec["note"] = str(payload.get("note", "")).strip()[:500]
+
+        cdata["readings"][bid] = rec
+
+        # Optional: carry over end meter readings as start values for the next chronological guest
+        carried_next = None
+        if payload.get("carry_to_next") and rec.get("end"):
+            end_vals = rec["end"]
+            cur_end = rec.get("valid_until") or ""
+            next_candidates = []
+            for p in data.get("pins", []):
+                if not is_guest_booking(p):
+                    continue
+                p_bid = str(p.get("booking_id") or ("PIN-" + str(p.get("pin", ""))))
+                if p_bid == bid:
+                    continue
+                if cur_end and (p.get("valid_from") or "") >= cur_end[:10]:
+                    next_candidates.append((p.get("valid_from") or "", p_bid, p))
+            if next_candidates:
+                next_candidates.sort(key=lambda x: x[0])
+                _, next_bid, next_p = next_candidates[0]
+                nrec = cdata["readings"].get(next_bid) or {
+                    "booking_id": next_bid,
+                    "guest_name": next_p.get("name", "Gast"),
+                    "valid_from": next_p.get("valid_from", ""),
+                    "valid_until": next_p.get("valid_until", ""),
+                    "start": {},
+                    "end": {},
+                    "note": ""
+                }
+                nstart = nrec.setdefault("start", {})
+                for field in ("cold_water", "warm_water", "heat", "internet_gb"):
+                    if end_vals.get(field) is not None and nstart.get(field) is None:
+                        nstart[field] = end_vals[field]
+                nstart["recorded_at"] = now_str
+                cdata["readings"][next_bid] = nrec
+                carried_next = next_p.get("name", "")
+
+        save_consumption(cdata)
+        msg = "Zählerstände gespeichert!"
+        if carried_next:
+            msg += " Endstand automatisch als Start für „{0}“ übernommen.".format(carried_next)
+        self.send_json({"success": True, "message": msg, "reading": rec})
+
+    def handle_host_save_tariffs(self, payload):
+        admin_pin = str(payload.get("admin_pin", "")).strip()
+        if admin_pin not in ("04157", "octasias"):
+            self.send_json({"success": False, "error": "Nicht autorisiert"}, code=403)
+            return
+        cdata = load_consumption()
+        t = cdata.setdefault("tariffs", dict(DEFAULT_TARIFFS))
+        for field in ("cold_water_eur", "warm_water_eur", "heat_eur", "internet_eur"):
+            if field in payload:
+                val = _to_float_or_none(payload.get(field))
+                if val is not None and val >= 0:
+                    t[field] = val
+        if "heat_unit" in payload:
+            hu = str(payload.get("heat_unit", "kWh")).strip()
+            if hu in ("kWh", "MWh", "Einheiten"):
+                t["heat_unit"] = hu
+        cdata["tariffs"] = t
+        save_consumption(cdata)
+        self.send_json({"success": True, "message": "Tarife gespeichert!", "tariffs": t})
+
+    def handle_host_delete_reading(self, payload):
+        admin_pin = str(payload.get("admin_pin", "")).strip()
+        if admin_pin not in ("04157", "octasias"):
+            self.send_json({"success": False, "error": "Nicht autorisiert"}, code=403)
+            return
+        bid = str(payload.get("booking_id", "")).strip()
+        cdata = load_consumption()
+        if bid in cdata.get("readings", {}):
+            del cdata["readings"][bid]
+            save_consumption(cdata)
+        self.send_json({"success": True, "message": "Zählerdaten für Buchung zurückgesetzt"})
+
+    def handle_host_export_csv(self, parsed):
+        qs = urllib.parse.parse_qs(parsed.query)
+        admin_pin = qs.get("admin_pin", [""])[0].strip()
+        if admin_pin not in ("04157", "octasias"):
+            self.send_response(403)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"403 Unauthorized")
+            return
+        stays, tariffs, _, _, _ = self._build_host_stays()
+        heat_unit = tariffs.get("heat_unit", "kWh")
+
+        def fmt_num(v, dec=2):
+            if v is None:
+                return ""
+            return ("{0:." + str(dec) + "f}").format(v).replace(".", ",")
+
+        def csv_esc(s):
+            t = str(s or "").replace('"', '""').replace("\r", " ").replace("\n", " ")
+            return '"{0}"'.format(t)
+
+        header = [
+            "Gast", "Status", "Anreise", "Abreise", "Naechte",
+            "Kaltwasser Start (m3)", "Kaltwasser Ende (m3)", "Kaltwasser Verbrauch (m3)", "Kaltwasser Kosten (EUR)",
+            "Warmwasser Start (m3)", "Warmwasser Ende (m3)", "Warmwasser Verbrauch (m3)", "Warmwasser Kosten (EUR)",
+            "Waerme Start (" + heat_unit + ")", "Waerme Ende (" + heat_unit + ")", "Waerme Verbrauch (" + heat_unit + ")", "Waerme Kosten (EUR)",
+            "WLAN Start (GB)", "WLAN Ende (GB)", "WLAN Verbrauch (GB)",
+            "Gesamtkosten (EUR)", "Kosten pro Nacht (EUR)", "Notiz"
+        ]
+        rows = [";".join(csv_esc(h) for h in header)]
+        for s in stays:
+            st = s.get("start") or {}
+            en = s.get("end") or {}
+            u = s.get("usage") or {}
+            c = s.get("costs") or {}
+            cols = [
+                s.get("guest_name", ""),
+                s.get("status", ""),
+                s.get("valid_from", ""),
+                s.get("valid_until", ""),
+                str(s.get("nights", 1)),
+                fmt_num(_to_float_or_none(st.get("cold_water")), 3),
+                fmt_num(_to_float_or_none(en.get("cold_water")), 3),
+                fmt_num(u.get("cold_water"), 3),
+                fmt_num(c.get("cold_water"), 2),
+                fmt_num(_to_float_or_none(st.get("warm_water")), 3),
+                fmt_num(_to_float_or_none(en.get("warm_water")), 3),
+                fmt_num(u.get("warm_water"), 3),
+                fmt_num(c.get("warm_water"), 2),
+                fmt_num(_to_float_or_none(st.get("heat")), 2),
+                fmt_num(_to_float_or_none(en.get("heat")), 2),
+                fmt_num(u.get("heat"), 2),
+                fmt_num(c.get("heat"), 2),
+                fmt_num(_to_float_or_none(st.get("internet_gb")), 2),
+                fmt_num(_to_float_or_none(en.get("internet_gb")), 2),
+                fmt_num(u.get("internet_gb"), 2),
+                fmt_num(c.get("total"), 2),
+                fmt_num(c.get("per_night"), 2),
+                s.get("note", "")
+            ]
+            rows.append(";".join(csv_esc(x) for x in cols))
+
+        # UTF-8 with BOM so German Excel opens umlauts & decimals directly
+        csv_bytes = ("\ufeff" + "\r\n".join(rows) + "\r\n").encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/csv; charset=utf-8")
+        self.send_header("Content-Disposition", 'attachment; filename="stayinleipzig_verbrauch.csv"')
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Content-Length", str(len(csv_bytes)))
+        self.end_headers()
+        self.wfile.write(csv_bytes)
 
 class ThreadingHTTPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
     allow_reuse_address = True
