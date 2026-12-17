@@ -191,4 +191,20 @@ LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
 STATUS:CONFIRMED
 TRANSP:OPAQUE
 END:VEVENT
+BEGIN:VEVENT
+UID:MANUAL-1797502595325-757@stayinleipzig.de
+DTSTAMP:20261217T101635Z
+LAST-MODIFIED:20261217T101635Z
+SEQUENCE:0
+DTSTART;TZID=Europe/Berlin:20261219T110000
+DTEND;TZID=Europe/Berlin:20261220T110000
+SUMMARY:🏠 Roxana (1 Nacht · 19.12. 11:00 – 20.12. 11:00)
+DESCRIPTION:Gast: Roxana\nAufenthalt: 1 Nacht\nStart (Anreise): 19.12.2026 
+ 11:00 Uhr\nEnde (Abreise): 20.12.2026 11:00 Uhr\nStatus: Reserviert (noch 
+ nicht eingecheckt)\nWohnung: Mechlerstraße 10\, Dachgeschoss Mitte\, 0410
+ 5 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
+LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
 END:VCALENDAR
