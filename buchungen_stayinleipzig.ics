@@ -207,4 +207,20 @@ LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
 STATUS:CONFIRMED
 TRANSP:OPAQUE
 END:VEVENT
+BEGIN:VEVENT
+UID:MANUAL-1797666565157-209@stayinleipzig.de
+DTSTAMP:20261219T074925Z
+LAST-MODIFIED:20261219T074925Z
+SEQUENCE:0
+DTSTART;TZID=Europe/Berlin:20261224T130000
+DTEND;TZID=Europe/Berlin:20261229T110000
+SUMMARY:🏠 Juan Pasantes (5 Nächte · 24.12. 13:00 – 29.12. 11:00)
+DESCRIPTION:Gast: Juan Pasantes\nAufenthalt: 5 Nächte\nStart (Anreise): 24
+ .12.2026 13:00 Uhr\nEnde (Abreise): 29.12.2026 11:00 Uhr\nStatus: Reservie
+ rt (noch nicht eingecheckt)\nWohnung: Mechlerstraße 10\, Dachgeschoss Mit
+ te\, 04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
+LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
 END:VCALENDAR

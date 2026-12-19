@@ -158,12 +158,29 @@ DTSTART;TZID=Europe/Berlin:20261220T110000
 DTEND;TZID=Europe/Berlin:20261220T140000
 SUMMARY:Reinigung Ferienwohnung (Wohnungswechsel)
 DESCRIPTION:REINIGUNG & WOHNUNGSWECHSEL\nAbreise Gast: 20.12.2026 um 11:00 
- Uhr\nStatus: Wohnung ist frei bis zum 30.12.2026 (10 Tage Puffer).\n\nWo: 
- Mechlerstraße 10\, Dachgeschoss Mitte (StayInLeipzig)\nWLAN: gigacube-EA6
- A (Passwort siehe Gaestemappe)\nKontakt Falko: +49 152 53453390\n\nAufgabe
- n:\n- Bettwaesche abziehen & frisch beziehen\n- Handtuecher austauschen\n-
-  Bad & Dusche gruendlich reinigen\n- Kueche (Kuehlschrank\, Herd\, Geschir
- r kontrollieren)\n- Boeden saugen und feucht wischen\n- Muell entsorgen
+ Uhr\nStatus: Wohnung ist frei bis zum 24.12.2026 (4 Tage Puffer).\n\nWo: M
+ echlerstraße 10\, Dachgeschoss Mitte (StayInLeipzig)\nWLAN: gigacube-EA6A
+  (Passwort siehe Gaestemappe)\nKontakt Falko: +49 152 53453390\n\nAufgaben
+ :\n- Bettwaesche abziehen & frisch beziehen\n- Handtuecher austauschen\n- 
+ Bad & Dusche gruendlich reinigen\n- Kueche (Kuehlschrank\, Herd\, Geschirr
+  kontrollieren)\n- Boeden saugen und feucht wischen\n- Muell entsorgen
+LOCATION:Mechlerstraße 10\, Dachgeschoss Mitte\, 04105 Leipzig
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:clean-MANUAL-1797666565157-209-20261229@stayinleipzig.de
+DTSTAMP:20261229T110000Z
+DTSTART;TZID=Europe/Berlin:20261229T110000
+DTEND;TZID=Europe/Berlin:20261229T140000
+SUMMARY:Reinigung Ferienwohnung (Wohnungswechsel)
+DESCRIPTION:REINIGUNG & WOHNUNGSWECHSEL\nAbreise Gast: 29.12.2026 um 11:00 
+ Uhr\nStatus: Wohnung ist frei bis zum 30.12.2026 (1 Tage Puffer).\n\nWo: M
+ echlerstraße 10\, Dachgeschoss Mitte (StayInLeipzig)\nWLAN: gigacube-EA6A
+  (Passwort siehe Gaestemappe)\nKontakt Falko: +49 152 53453390\n\nAufgaben
+ :\n- Bettwaesche abziehen & frisch beziehen\n- Handtuecher austauschen\n- 
+ Bad & Dusche gruendlich reinigen\n- Kueche (Kuehlschrank\, Herd\, Geschirr
+  kontrollieren)\n- Boeden saugen und feucht wischen\n- Muell entsorgen
 LOCATION:Mechlerstraße 10\, Dachgeschoss Mitte\, 04105 Leipzig
 STATUS:CONFIRMED
 TRANSP:OPAQUE
