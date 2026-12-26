@@ -143,22 +143,6 @@ STATUS:CONFIRMED
 TRANSP:OPAQUE
 END:VEVENT
 BEGIN:VEVENT
-UID:MANUAL-1796839295863-614@stayinleipzig.de
-DTSTAMP:20261209T180136Z
-LAST-MODIFIED:20261209T180136Z
-SEQUENCE:0
-DTSTART;TZID=Europe/Berlin:20261230T120000
-DTEND;TZID=Europe/Berlin:20270102T110000
-SUMMARY:🏠 Tim Krüger (3 Nächte · 30.12. 12:00 – 02.01. 11:00)
-DESCRIPTION:Gast: Tim Krüger\nAufenthalt: 3 Nächte\nStart (Anreise): 30.1
- 2.2026 12:00 Uhr\nEnde (Abreise): 02.01.2027 11:00 Uhr\nStatus: Reserviert
-  (noch nicht eingecheckt)\nWohnung: Mechlerstraße 10\, Dachgeschoss Mitte
- \, 04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
-LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
-STATUS:CONFIRMED
-TRANSP:OPAQUE
-END:VEVENT
-BEGIN:VEVENT
 UID:MANUAL-1796901415828-438@stayinleipzig.de
 DTSTAMP:20261210T111656Z
 LAST-MODIFIED:20261210T111656Z
@@ -192,22 +176,6 @@ STATUS:CONFIRMED
 TRANSP:OPAQUE
 END:VEVENT
 BEGIN:VEVENT
-UID:MANUAL-1797502595325-757@stayinleipzig.de
-DTSTAMP:20261217T101635Z
-LAST-MODIFIED:20261217T101635Z
-SEQUENCE:0
-DTSTART;TZID=Europe/Berlin:20261219T110000
-DTEND;TZID=Europe/Berlin:20261220T110000
-SUMMARY:🏠 Roxana (1 Nacht · 19.12. 11:00 – 20.12. 11:00)
-DESCRIPTION:Gast: Roxana\nAufenthalt: 1 Nacht\nStart (Anreise): 19.12.2026 
- 11:00 Uhr\nEnde (Abreise): 20.12.2026 11:00 Uhr\nStatus: Reserviert (noch 
- nicht eingecheckt)\nWohnung: Mechlerstraße 10\, Dachgeschoss Mitte\, 0410
- 5 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
-LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
-STATUS:CONFIRMED
-TRANSP:OPAQUE
-END:VEVENT
-BEGIN:VEVENT
 UID:MANUAL-1797666565157-209@stayinleipzig.de
 DTSTAMP:20261219T074925Z
 LAST-MODIFIED:20261219T074925Z
@@ -219,6 +187,22 @@ DESCRIPTION:Gast: Juan Pasantes\nAufenthalt: 5 Nächte\nStart (Anreise): 24
  .12.2026 13:00 Uhr\nEnde (Abreise): 29.12.2026 11:00 Uhr\nStatus: Eingeche
  ckt am 25.12.2026 um 00:32 Uhr\nWohnung: Mechlerstraße 10\, Dachgeschoss 
  Mitte\, 04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
+LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+BEGIN:VEVENT
+UID:MANUAL-1798295399826-411@stayinleipzig.de
+DTSTAMP:20261226T143000Z
+LAST-MODIFIED:20261226T143000Z
+SEQUENCE:0
+DTSTART;TZID=Europe/Berlin:20261231T115000
+DTEND;TZID=Europe/Berlin:20270102T110000
+SUMMARY:🏠 Obermayer (2 Nächte · 31.12. 11:50 – 02.01. 11:00)
+DESCRIPTION:Gast: Obermayer\nAufenthalt: 2 Nächte\nStart (Anreise): 31.12.
+ 2026 11:50 Uhr\nEnde (Abreise): 02.01.2027 11:00 Uhr\nStatus: Reserviert (
+ noch nicht eingecheckt)\nWohnung: Mechlerstraße 10\, Dachgeschoss Mitte\,
+  04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
 LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
 STATUS:CONFIRMED
 TRANSP:OPAQUE
