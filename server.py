@@ -488,7 +488,8 @@ def probe_samsung_tv_ip(ip_addr, timeout=1.0):
             name = dev.get("name") or info.get("name") or dev.get("modelName") or "Samsung Smart TV"
             name = html_lib.unescape(str(name))
             model = dev.get("modelName") or ""
-            return {"ip": ip_addr, "mac": mac.upper(), "name": name, "model": model}
+            power_state = str(dev.get("PowerState") or "").strip().lower()
+            return {"ip": ip_addr, "mac": mac.upper(), "name": name, "model": model, "power_state": power_state}
     except Exception:
         return None
 
@@ -703,7 +704,7 @@ def _ws_read_text_message(sock, buf):
         if opcode == 0x01:  # TEXT
             return payload.decode("utf-8", errors="ignore")
 
-def samsung_ws_request(tv_ip, token="", app_url=None, timeout=6.0):
+def samsung_ws_request(tv_ip, token="", app_url=None, key_code=None, timeout=6.0):
     """Pure Python 3.5+ RFC 6455 WSS client for Samsung Tizen TV port 8002."""
     if not tv_ip:
         return False, "", "Keine TV-IP"
@@ -779,10 +780,23 @@ def samsung_ws_request(tv_ip, token="", app_url=None, timeout=6.0):
         if not connected:
             return False, new_token, "Keine TV-Verbindung erhalten"
 
+        if key_code:
+            key_cmd = {
+                "method": "ms.remote.control",
+                "params": {
+                    "Cmd": "Click",
+                    "DataOfCmd": str(key_code),
+                    "Option": "false",
+                    "TypeOfRemote": "SendRemoteKey"
+                }
+            }
+            _ws_send_frame(sock, 0x01, json.dumps(key_cmd).encode("utf-8"))
+            time.sleep(0.6)
+
         if app_url:
             for app_id, action_type in (
-                ("org.tizen.browser", "NATIVE_LAUNCH"),
-                ("3202010022079", "DEEP_LINK")
+                ("3202010022079", "DEEP_LINK"),
+                ("org.tizen.browser", "NATIVE_LAUNCH")
             ):
                 cmd = {
                     "method": "ms.channel.emit",
@@ -797,8 +811,7 @@ def samsung_ws_request(tv_ip, token="", app_url=None, timeout=6.0):
                     }
                 }
                 _ws_send_frame(sock, 0x01, json.dumps(cmd).encode("utf-8"))
-                time.sleep(1.5)
-                # Check if Browser became visible after first launch command
+                time.sleep(1.8)
                 try:
                     st_url = "http://{0}:8001/api/v2/applications/3202010022079".format(tv_ip)
                     with urllib.request.urlopen(st_url, timeout=1.5) as resp:
@@ -841,21 +854,25 @@ def launch_samsung_tv_welcome(tv_ip, guest_pin="", settings=None):
     # 1. Preferred: paired Samsung WSS (port 8002) -> ed.apps.launch opens welcome_url directly
     ws_token = str(settings.get("tv_ws_token", "")).strip()
     if ws_token:
-        ok_ws, new_tok, ws_msg = samsung_ws_request(tv_ip, token=ws_token, app_url=welcome_url, timeout=7.0)
-        if new_tok and new_tok != ws_token:
-            try:
-                d = load_data()
-                d.setdefault("settings", {})["tv_ws_token"] = new_tok
-                save_data(d)
-            except Exception:
-                pass
-        if ok_ws:
-            time.sleep(2.0)
-            if browser_visible():
-                return True, "Browser mit Direkt-URL per WebSocket gestartet"
+        for ws_attempt in range(2):
+            ok_ws, new_tok, ws_msg = samsung_ws_request(tv_ip, token=ws_token, app_url=welcome_url, timeout=7.0)
+            if new_tok and new_tok != ws_token:
+                ws_token = new_tok
+                try:
+                    d = load_data()
+                    d.setdefault("settings", {})["tv_ws_token"] = new_tok
+                    save_data(d)
+                except Exception:
+                    pass
+            if ok_ws:
+                time.sleep(2.5)
+                if browser_visible():
+                    return True, "Browser mit Direkt-URL per WebSocket gestartet"
+            if ws_attempt == 0:
+                time.sleep(2.5)
 
     # 2. Fallback: REST port 8001 empty POST brings Samsung Browser to foreground (opens Browser homepage)
-    for attempt in range(3):
+    for attempt in range(4):
         for app_id in ("3202010022079", "org.tizen.browser"):
             try:
                 api_url = "http://{0}:8001/api/v2/applications/{1}".format(tv_ip, app_id)
@@ -900,6 +917,7 @@ def wake_and_greet_tv_async(entry, door="haustuer", manual=False):
             st = d.get("settings", {})
             tv_mac = str(st.get("tv_mac", "")).strip() or DEFAULT_TV_MACS[0]
             tv_ip = str(st.get("tv_ip", "")).strip() or DEFAULT_TV_IP
+            ws_token = str(st.get("tv_ws_token", "")).strip()
 
             mac_list = []
             for m in [tv_mac] + list(DEFAULT_TV_MACS):
@@ -916,15 +934,37 @@ def wake_and_greet_tv_async(entry, door="haustuer", manual=False):
                     if ok_w and wol_msg == "Wake-on-LAN gesendet":
                         wol_msg = msg_w
 
-            # Wait dynamically until TV finishes booting & answers on port 8001 (up to ~24s)
+            # Wait dynamically until TV truly reaches PowerState == 'on' (up to ~40s).
+            # Samsung Crystal UHD often answers port 8001 with PowerState='standby' while still asleep!
             disc = None
-            for _ in range(12):
-                time.sleep(2.0)
-                disc = probe_samsung_tv_ip(tv_ip, timeout=1.5)
-                if disc:
-                    break
-            if not disc:
-                disc = discover_samsung_tv()
+            last_power = "unreachable"
+            sent_ws_power = False
+            for attempt in range(16):
+                time.sleep(2.5)
+                cand = probe_samsung_tv_ip(tv_ip, timeout=1.5)
+                if not cand and attempt in (2, 6, 11):
+                    cand = discover_samsung_tv()
+                    if cand and cand.get("ip"):
+                        tv_ip = cand["ip"]
+                if cand:
+                    disc = cand
+                    pstate = str(cand.get("power_state") or "").strip().lower()
+                    last_power = pstate or "unknown"
+                    # Truly awake if PowerState is 'on' (or omitted by older models)
+                    if pstate in ("on", ""):
+                        break
+                    # Still in standby/off: re-send WOL packets and optionally KEY_POWER via paired WS
+                    if attempt % 2 == 0:
+                        for mac_addr in mac_list:
+                            send_wol_magic_packet(mac_addr, tv_ip)
+                    if ws_token and not sent_ws_power and attempt >= 2:
+                        sent_ws_power = True
+                        samsung_ws_request(tv_ip, token=ws_token, key_code="KEY_POWER", timeout=4.0)
+                else:
+                    if attempt % 3 == 0:
+                        for mac_addr in mac_list:
+                            send_wol_magic_packet(mac_addr, tv_ip)
+
             if disc and disc.get("ip"):
                 tv_ip = disc["ip"]
                 d = load_data()
@@ -936,12 +976,12 @@ def wake_and_greet_tv_async(entry, door="haustuer", manual=False):
                     st["tv_name"] = disc["name"]
                 d["settings"] = st
                 save_data(d)
-                time.sleep(2.0)  # Let Tizen app launcher finish initializing after Wi-Fi comes up
+                time.sleep(2.5)  # Let Tizen app launcher finish initializing after PowerState='on'
 
             ok_launch, launch_msg = launch_samsung_tv_welcome(tv_ip, guest_pin=guest_pin, settings=st)
             trig = "Manuell (Admin)" if manual else "Erster Gast-Check-in"
             log_access("127.0.0.1", guest_pin or "TV", guest_name, "tv", ok_launch,
-                       "Smart-TV ({0}): {1} | {2}".format(trig, wol_msg, launch_msg))
+                       "Smart-TV ({0}, Power={1}): {2} | {3}".format(trig, last_power, wol_msg, launch_msg))
         except Exception as e:
             log_access("127.0.0.1", guest_pin or "TV", guest_name, "tv", False,
                        "Smart-TV Wake-Fehler: " + str(e))
