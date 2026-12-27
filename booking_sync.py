@@ -87,8 +87,8 @@ def sync_from_ical_url(ical_url_or_file):
         if not start_dt or not end_dt:
             continue
 
-        # Standard check-in at 14:00, check-out at 11:00
-        checkin_dt = start_dt.replace(hour=14, minute=0, second=0)
+        # Standard check-in at 12:00, check-out at 11:00
+        checkin_dt = start_dt.replace(hour=12, minute=0, second=0)
         checkout_dt = end_dt.replace(hour=11, minute=0, second=0)
 
         # Skip events that checked out more than 3 days ago

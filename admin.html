@@ -455,14 +455,14 @@
           <input type="text" id="newGuestName" placeholder="z. B. Thomas Strangfeld oder Mustermann GmbH">
         </div>
         <div class="form-group">
-          <label>Anrede auf Smart-TV</label>
+          <label>Anrede (Begrüßungstext & Smart-TV)</label>
           <select id="newSalutation">
             <option value="auto">✨ Automatisch (Herr / Frau / Firma erkennen)</option>
-            <option value="Herr">👔 Herr …</option>
-            <option value="Frau">🌸 Frau …</option>
-            <option value="Firma">🏢 Firma …</option>
-            <option value="Familie">👨‍👩‍👧‍👦 Familie …</option>
-            <option value="neutral">👋 Nur Name (ohne Herr/Frau)</option>
+            <option value="Herr">👔 Herr / Mr. …</option>
+            <option value="Frau">🌸 Frau / Ms. …</option>
+            <option value="Firma">🏢 Firma / Team …</option>
+            <option value="Familie">👨‍👩‍👧‍👦 Familie / Family …</option>
+            <option value="neutral">👋 Nur Name (ohne Anrede)</option>
           </select>
         </div>
         <div class="form-group">
@@ -710,14 +710,14 @@
         <input type="text" id="editGuestName" placeholder="z. B. Thomas Strangfeld">
       </div>
       <div class="form-group">
-        <label for="editSalutation">Anrede auf Smart-TV</label>
+        <label for="editSalutation">Anrede (Begrüßungstext & Smart-TV)</label>
         <select id="editSalutation">
           <option value="auto">✨ Automatisch (Herr / Frau / Firma)</option>
-          <option value="Herr">👔 Herr …</option>
-          <option value="Frau">🌸 Frau …</option>
-          <option value="Firma">🏢 Firma …</option>
-          <option value="Familie">👨‍👩‍👧‍👦 Familie …</option>
-          <option value="neutral">👋 Nur Name (ohne Herr/Frau)</option>
+          <option value="Herr">👔 Herr / Mr. …</option>
+          <option value="Frau">🌸 Frau / Ms. …</option>
+          <option value="Firma">🏢 Firma / Team …</option>
+          <option value="Familie">👨‍👩‍👧‍👦 Familie / Family …</option>
+          <option value="neutral">👋 Nur Name (ohne Anrede)</option>
         </select>
       </div>
       <div class="form-group">
@@ -758,7 +758,7 @@
 
   function initDateInputs() {
     const now = new Date();
-    now.setHours(14, 0, 0, 0);
+    now.setHours(12, 0, 0, 0);
     const in3Days = new Date(now);
     in3Days.setDate(in3Days.getDate() + 3);
     in3Days.setHours(11, 0, 0, 0);
@@ -1248,6 +1248,7 @@
       const link = `${host}?code=${p.pin}`;
       const safePinArg = escapeAttrJs(p.pin);
       const safeBookingIdArg = escapeAttrJs(p.booking_id || '');
+      const salBadgeHtml = getSalutationBadgeHtml(p);
 
       // 1. Desktop Table Row
       if (tb) {
@@ -1255,7 +1256,7 @@
         tr.innerHTML = `
           <td style="white-space: nowrap;">${badge}</td>
           <td>
-            ${p.salutation && p.salutation !== 'auto' && p.salutation !== 'neutral' ? `<small style="color:var(--primary); font-weight:700;">${escapeHtml(p.salutation)} </small>` : ''}<b style="font-size: 14px;">${p.name || 'Gast'}</b>
+            ${salBadgeHtml}<b style="font-size: 14px;">${escapeHtml(p.name || 'Gast')}</b>
             ${p.booking_id ? `<br><small style="color:var(--text-muted); font-size:11px;">Buchung: ${p.booking_id}</small>` : ''}
           </td>
           <td><code style="font-size:15px; color:var(--primary); font-weight:700;">${p.pin}</code></td>
@@ -1295,7 +1296,7 @@
           <!-- Header: Guest Name + PIN badge + Status Badge -->
           <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
             <div style="flex:1 1 160px; min-width:0; overflow-wrap:anywhere;">
-              <div style="font-size:15.5px; font-weight:700; color:#ffffff; word-break:break-word;">${p.name || 'Gast'}</div>
+              <div style="font-size:15.5px; font-weight:700; color:#ffffff; word-break:break-word;">${salBadgeHtml}${escapeHtml(p.name || 'Gast')}</div>
               <div style="margin-top:4px; display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
                 <span style="font-size:11.5px; color:var(--text-muted); font-weight:600;">PIN:</span>
                 <code style="font-size:15px; color:var(--primary); font-weight:800; background:rgba(56,189,248,0.12); padding:2px 8px; border-radius:6px; letter-spacing:0.5px;">${p.pin}</code>
@@ -1644,6 +1645,90 @@
     copyTextToClipboard(link, "✅ Check-in Link in die Zwischenablage kopiert!");
   }
 
+  function resolveGuestSalutationClient(pinObj) {
+    const rawName = (pinObj && pinObj.name ? String(pinObj.name) : '').replace(/\s+/g, ' ').trim();
+    let cleanName = rawName;
+    let prefixKey = '';
+    const prefixRules = [
+      ['herr', /^(?:herr|hr\.?|mr\.?)\s+(.+)$/i],
+      ['frau', /^(?:frau|fr\.?|mrs\.?|ms\.?)\s+(.+)$/i],
+      ['familie', /^(?:familie|fam\.?)\s+(.+)$/i],
+      ['firma', /^(?:firma|fa\.?|company)\s+(.+)$/i]
+    ];
+    for (const [key, rx] of prefixRules) {
+      const m = rawName.match(rx);
+      if (m) {
+        prefixKey = key;
+        cleanName = m[1].trim();
+        break;
+      }
+    }
+
+    const manual = (pinObj && pinObj.salutation ? String(pinObj.salutation) : 'auto').trim().toLowerCase();
+    const validKeys = ['herr', 'frau', 'firma', 'familie', 'neutral'];
+    if (validKeys.includes(manual)) {
+      return { key: manual, cleanName, isAuto: false };
+    }
+
+    const serverResolved = (pinObj && pinObj.resolved_salutation ? String(pinObj.resolved_salutation) : '').trim().toLowerCase();
+    if (validKeys.includes(serverResolved)) {
+      const serverName = (pinObj && pinObj.resolved_name ? String(pinObj.resolved_name).trim() : '') || cleanName;
+      return { key: serverResolved, cleanName: serverName, isAuto: true };
+    }
+
+    if (prefixKey) {
+      return { key: prefixKey, cleanName, isAuto: true };
+    }
+
+    if (/\b(?:gmbh|ug|ag|kg|ohg|gbr|e\.v\.|e\.k\.|ltd\.?|llc|inc\.?|corp\.?|s\.a\.|s\.l\.|srl|b\.v\.|sp\.\s*z\s*o\.o\.|bau|montage|service|transport|logistik|technik|consulting|studio|team|elektro|sanitär)\b/i.test(cleanName)) {
+      return { key: 'firma', cleanName, isAuto: true };
+    }
+
+    return { key: 'neutral', cleanName, isAuto: true };
+  }
+
+  function getSalutationBadgeHtml(pinObj) {
+    if (!pinObj || pinObj.role === 'admin') return '';
+    const { key, isAuto } = resolveGuestSalutationClient(pinObj);
+    const labels = { herr: 'Herr', frau: 'Frau', firma: 'Firma', familie: 'Familie' };
+    const lbl = labels[key];
+    if (!lbl) return '';
+    if (!isAuto) {
+      return `<small style="color:var(--primary); font-weight:700;">${escapeHtml(lbl)} </small>`;
+    }
+    return `<small style="color:#7dd3fc; font-weight:600; opacity:0.85;" title="Automatisch erkannt – änderbar über Bearbeiten">✨ ${escapeHtml(lbl)} </small>`;
+  }
+
+  function formatGuestGreetingLine(pinObj, lang = 'de') {
+    const { key, cleanName } = resolveGuestSalutationClient(pinObj);
+    if (!cleanName) {
+      return lang === 'de' ? 'Hallo Gast' : 'Dear Guest';
+    }
+    if (lang === 'de') {
+      if (key === 'herr') return `Hallo Herr ${cleanName}`;
+      if (key === 'frau') return `Hallo Frau ${cleanName}`;
+      if (key === 'firma') return `Hallo Firma ${cleanName}`;
+      if (key === 'familie') return `Hallo Familie ${cleanName}`;
+      return `Hallo ${cleanName}`;
+    }
+    if (key === 'herr') return `Dear Mr. ${cleanName}`;
+    if (key === 'frau') return `Dear Ms. ${cleanName}`;
+    if (key === 'firma') return /\bteam\b/i.test(cleanName) ? `Dear ${cleanName}` : `Dear ${cleanName} Team`;
+    if (key === 'familie') return /\bfamil(?:y|ie)\b/i.test(cleanName) ? `Dear ${cleanName}` : `Dear ${cleanName} Family`;
+    return `Dear ${cleanName}`;
+  }
+
+  function formatEnTime(hhmm) {
+    const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return hhmm || '';
+    const h24 = parseInt(m[1], 10);
+    const min = m[2];
+    const suffix = h24 >= 12 ? 'PM' : 'AM';
+    const h12 = (h24 % 12) === 0 ? 12 : (h24 % 12);
+    const hh24 = String(h24).padStart(2, '0');
+    return `${h12}:${min} ${suffix} (${hh24}:${min})`;
+  }
+
   function copyGuestMessage(idOrPin, lang = 'en') {
     const pinObj = cachedPins.find(p => (p.booking_id && p.booking_id === idOrPin) || String(p.pin) === String(idOrPin));
     if (!pinObj) {
@@ -1659,7 +1744,7 @@
 
     const pad = (n) => String(n).padStart(2, '0');
     let fFromShort = '', fUntilShort = '', fFromFull = '', fUntilFull = '';
-    let fromTime = '15:00', untilTime = '11:00';
+    let fromTime = '12:00', untilTime = '11:00';
 
     if (!isNaN(dFrom.getTime())) {
       fFromFull = `${pad(dFrom.getDate())}.${pad(dFrom.getMonth() + 1)}.${dFrom.getFullYear()}`;
@@ -1679,13 +1764,13 @@
       fUntilFull = pinObj.valid_until || '';
     }
 
-    const guestName = (pinObj.name && pinObj.name.trim()) ? pinObj.name.trim() : (lang === 'de' ? 'Gast' : 'Guest');
+    const greetingLine = formatGuestGreetingLine(pinObj, lang);
 
     let text = '';
     if (lang === 'de') {
       text = `Betreff: Willkommen in Leipzig! 🌸 Alles für Ihren Aufenthalt & bequemen Check-in 🔑✨ (${fFromShort} – ${fUntilShort})
 
-Hallo ${guestName},
+${greetingLine},
 
 wir freuen uns riesig, dass Sie bei uns übernachten! Leipzig ist eine wundervolle Stadt mit viel Charme und Kultur – wir möchten, dass Sie sich bei uns rundum wie zu Hause fühlen. ❤️
 
@@ -1751,7 +1836,7 @@ Falko & Team StayInLeipzig 🏡✨`;
     } else {
       text = `Subject: Welcome to Leipzig! 🌸 Everything for your cozy stay & easy check-in 🔑✨ (${fFromShort} – ${fUntilShort})
 
-Dear ${guestName},
+${greetingLine},
 
 We are so, so happy and excited that you chose to stay with us! Leipzig is a truly wonderful city with so much charm, culture, and life – and we cannot wait to be your home away from home during your time here. ❤️
 
@@ -1802,7 +1887,7 @@ Wi-Fi QR scan code, nearby bakeries, grocery stores (Penny, Kaufland), and direc
 * 🚭 Pure Fresh Air: Our apartment is strictly non-smoking.
 * 🤫 Sweet Dreams: Please keep things calm after 10:00 PM (22:00) so everyone in the building gets a restful sleep.
 * 🕒 Stay Dates: ${fFromFull} – ${fUntilFull}
-* 🕒 Check-in is from 3:00 PM (15:00) | Check-out is by 11:00 AM (11:00).
+* 🕒 Check-in is from ${formatEnTime(fromTime)} | Check-out is by ${formatEnTime(untilTime)}.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 💬 WE ARE ALWAYS HERE FOR YOU
@@ -1817,7 +1902,7 @@ With warmest regards,
 Falko & the StayInLeipzig Family 🏡✨`;
     }
 
-    copyTextToClipboard(text, `✅ ${lang === 'de' ? 'Deutsche' : 'Englische'} Willkommensnachricht für "${guestName}" kopiert!`);
+    copyTextToClipboard(text, `✅ ${lang === 'de' ? 'Deutsche' : 'Englische'} Willkommensnachricht („${greetingLine}“) kopiert!`);
   }
 
   async function saveNewPin() {

@@ -582,7 +582,7 @@ def resolve_guest_salutation(raw_name, manual_salutation="auto"):
         ("herr", r"^(?:herr|hr\.?|mr\.?)\s+(.+)$"),
         ("frau", r"^(?:frau|fr\.?|mrs\.?|ms\.?)\s+(.+)$"),
         ("familie", r"^(?:familie|fam\.?)\s+(.+)$"),
-        ("firma", r"^(?:firma|fa\.?)\s+(.+)$"),
+        ("firma", r"^(?:firma|fa\.?|company)\s+(.+)$"),
     )
     for sal_key, pat in prefix_patterns:
         m = re.match(pat, name, re.I)
@@ -1758,10 +1758,23 @@ class CheckinHandler(http.server.SimpleHTTPRequestHandler):
                     logs = json.load(f)
             except Exception: pass
 
+        enriched_pins = []
+        for p in data.get("pins", []):
+            item = dict(p)
+            if item.get("role") != "admin":
+                sal_key, clean_name, sal_src = resolve_guest_salutation(
+                    item.get("name", ""),
+                    item.get("salutation", "auto")
+                )
+                item["resolved_salutation"] = sal_key
+                item["resolved_name"] = clean_name
+                item["salutation_source"] = sal_src
+            enriched_pins.append(item)
+
         self.send_json({
             "success": True,
             "settings": data.get("settings", {}),
-            "pins": data.get("pins", []),
+            "pins": enriched_pins,
             "logs": list(reversed(logs[-50:]))
         })
 

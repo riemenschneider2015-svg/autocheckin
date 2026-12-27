@@ -6,7 +6,7 @@
 
 **Betreff:** Ihr Check-in & wichtige Informationen für Ihren Aufenthalt in Leipzig 🔑
 
-Hallo [Gast-Name],
+Hallo [Herr / Frau / Firma Gast-Name],
 
 herzlichen Dank für Ihre Buchung! Wir freuen uns sehr, Sie bald in unserer Ferienwohnung in Leipzig begrüßen zu dürfen.
 
@@ -52,7 +52,7 @@ WLAN-QR-Code, Bäckereien (frische Brötchen & Leipziger Lerchen), Supermärkte 
 ### ℹ️ Wichtige Hinweise für Ihren Aufenthalt
 - 🚭 **Nichtraucherwohnung:** Das Rauchen in der Wohnung ist streng untersagt.
 - 🤫 **Ruhezeiten:** Bitte nehmen Sie Rücksicht auf die Nachbarn im Haus (Nachtruhe ab 22:00 Uhr).
-- 🕒 **Check-in:** ab 15:00 Uhr | **Check-out:** bis 11:00 Uhr
+- 🕒 **Check-in:** ab 12:00 Uhr | **Check-out:** bis 11:00 Uhr
 
 ---
 
@@ -72,7 +72,7 @@ Falko & Team StayInLeipzig
 
 **Subject:** Check-in & important information for your stay in Leipzig 🔑
 
-Hello [Guest-Name],
+Dear [Mr. / Ms. / Company Team Guest-Name],
 
 Thank you very much for your booking! We are delighted to welcome you to our apartment in Leipzig.
 
@@ -112,7 +112,7 @@ https://checkin.stayinleipzig.de/?code=[PIN]
 ### ℹ️ House Rules
 - 🚭 **Strictly Non-Smoking:** Smoking is prohibited inside the entire apartment.
 - 🤫 **Quiet Hours:** Please respect the neighbours (quiet hours start at 10:00 PM / 22:00).
-- 🕒 **Check-in:** from 3:00 PM (15:00) | **Check-out:** until 11:00 AM (11:00)
+- 🕒 **Check-in:** from 12:00 PM (12:00) | **Check-out:** until 11:00 AM (11:00)
 
 ---
 
@@ -172,7 +172,7 @@ https://checkin.stayinleipzig.de/?code=[PIN]&lang=es
 ### ℹ️ Normas importantes
 - 🚭 **Apartamento estrictamente para no fumadores:** Prohibido fumar en el interior.
 - 🤫 **Horas de descanso:** A partir de las 22:00 h, por respeto a los vecinos.
-- 🕒 **Check-in:** a partir de las 15:00 h | **Check-out:** hasta las 11:00 h
+- 🕒 **Check-in:** a partir de las 12:00 h | **Check-out:** hasta las 11:00 h
 
 ---
 

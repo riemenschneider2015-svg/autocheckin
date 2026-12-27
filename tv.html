@@ -1781,21 +1781,88 @@
       if (sal === 'familie') return 'Hallo Familie ' + name;
       return 'Hallo ' + name;
     }
-    const map = {
-      en: { herr: 'Hello Mr. ', frau: 'Hello Ms. ', firma: 'Hello ', familie: 'Hello ', neutral: 'Hello ' },
-      fr: { herr: 'Bonjour M. ', frau: 'Bonjour Mme ', firma: 'Bonjour ', familie: 'Bonjour famille ', neutral: 'Bonjour ' },
-      es: { herr: 'Hola Sr. ', frau: 'Hola Sra. ', firma: 'Hola ', familie: 'Hola familia ', neutral: 'Hola ' },
-      it: { herr: 'Ciao Sig. ', frau: 'Ciao Sig.ra ', firma: 'Ciao ', familie: 'Ciao famiglia ', neutral: 'Ciao ' },
-      pt: { herr: 'Olá Sr. ', frau: 'Olá Sra. ', firma: 'Olá ', familie: 'Olá família ', neutral: 'Olá ' },
-      pl: { herr: 'Dzień dobry, Panie ', frau: 'Dzień dobry, Pani ', firma: 'Dzień dobry, ', familie: 'Dzień dobry, ', neutral: 'Dzień dobry, ' },
-      uk: { herr: 'Вітаємо, пане ', frau: 'Вітаємо, пані ', firma: 'Вітаємо, ', familie: 'Вітаємо, ', neutral: 'Вітаємо, ' },
-      ru: { herr: 'Здравствуйте, ', frau: 'Здравствуйте, ', firma: 'Здравствуйте, ', familie: 'Здравствуйте, ', neutral: 'Здравствуйте, ' },
-      tr: { herr: 'Merhaba, ', frau: 'Merhaba, ', firma: 'Merhaba, ', familie: 'Merhaba, ', neutral: 'Merhaba, ' },
-      ro: { herr: 'Bună ziua, domnul ', frau: 'Bună ziua, doamna ', firma: 'Bună ziua, ', familie: 'Bună ziua, ', neutral: 'Bună ziua, ' },
-      ar: { herr: 'مرحباً ', frau: 'مرحباً ', firma: 'مرحباً ', familie: 'مرحباً ', neutral: 'مرحباً ' }
+    const templates = {
+      en: {
+        herr: 'Hello Mr. {name}',
+        frau: 'Hello Ms. {name}',
+        firma: /\bteam\b/i.test(name) ? 'Hello {name}' : 'Hello {name} Team',
+        familie: /\bfamil(?:y|ie)\b/i.test(name) ? 'Hello {name}' : 'Hello {name} Family',
+        neutral: 'Hello {name}'
+      },
+      fr: {
+        herr: 'Bonjour M. {name}',
+        frau: 'Bonjour Mme {name}',
+        firma: 'Bonjour l’équipe {name}',
+        familie: 'Bonjour famille {name}',
+        neutral: 'Bonjour {name}'
+      },
+      es: {
+        herr: 'Hola Sr. {name}',
+        frau: 'Hola Sra. {name}',
+        firma: 'Hola equipo de {name}',
+        familie: 'Hola familia {name}',
+        neutral: 'Hola {name}'
+      },
+      it: {
+        herr: 'Ciao Sig. {name}',
+        frau: 'Ciao Sig.ra {name}',
+        firma: 'Ciao team {name}',
+        familie: 'Ciao famiglia {name}',
+        neutral: 'Ciao {name}'
+      },
+      pt: {
+        herr: 'Olá Sr. {name}',
+        frau: 'Olá Sra. {name}',
+        firma: 'Olá equipe {name}',
+        familie: 'Olá família {name}',
+        neutral: 'Olá {name}'
+      },
+      pl: {
+        herr: 'Dzień dobry, Panie {name}',
+        frau: 'Dzień dobry, Pani {name}',
+        firma: 'Dzień dobry, firma {name}',
+        familie: 'Dzień dobry, rodzino {name}',
+        neutral: 'Dzień dobry, {name}'
+      },
+      uk: {
+        herr: 'Вітаємо, пане {name}',
+        frau: 'Вітаємо, пані {name}',
+        firma: 'Вітаємо, компанія {name}',
+        familie: 'Вітаємо, родино {name}',
+        neutral: 'Вітаємо, {name}'
+      },
+      ru: {
+        herr: 'Здравствуйте, господин {name}',
+        frau: 'Здравствуйте, госпожа {name}',
+        firma: 'Здравствуйте, компания {name}',
+        familie: 'Здравствуйте, семья {name}',
+        neutral: 'Здравствуйте, {name}'
+      },
+      tr: {
+        herr: 'Merhaba {name} Bey',
+        frau: 'Merhaba {name} Hanım',
+        firma: 'Merhaba {name} ekibi',
+        familie: 'Merhaba {name} Ailesi',
+        neutral: 'Merhaba {name}'
+      },
+      ro: {
+        herr: 'Bună ziua, domnul {name}',
+        frau: 'Bună ziua, doamna {name}',
+        firma: 'Bună ziua, echipa {name}',
+        familie: 'Bună ziua, familia {name}',
+        neutral: 'Bună ziua, {name}'
+      },
+      ar: {
+        herr: 'مرحباً السيد {name}',
+        frau: 'مرحباً السيدة {name}',
+        firma: 'مرحباً شركة {name}',
+        familie: 'مرحباً عائلة {name}',
+        neutral: 'مرحباً {name}'
+      }
     };
-    const prefixes = map[lang] || map.en;
-    return (prefixes[sal] || prefixes.neutral) + name;
+    const langTpl = templates[lang] || templates.en;
+    const tpl = langTpl[sal] || langTpl.neutral;
+    return tpl.replace('{name}', name);
   }
   function renderGuestGreeting() {
     const strings = translations[currentLang];
