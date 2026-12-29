@@ -214,11 +214,11 @@ LAST-MODIFIED:20261228T195307Z
 SEQUENCE:0
 DTSTART;TZID=Europe/Berlin:20261229T110000
 DTEND;TZID=Europe/Berlin:20261231T130000
-SUMMARY:🏠 Mishi (2 Nächte · 29.12. 11:00 – 31.12. 13:00)
+SUMMARY:🏠 Mishi (2 Nächte · 29.12. 11:00 – 31.12. 13:00) ✅
 DESCRIPTION:Gast: Mishi\nAufenthalt: 2 Nächte\nStart (Anreise): 29.12.2026
-  11:00 Uhr\nEnde (Abreise): 31.12.2026 13:00 Uhr\nStatus: Reserviert (noch
-  nicht eingecheckt)\nWohnung: Mechlerstraße 10\, Dachgeschoss Mitte\, 041
- 05 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
+  11:00 Uhr\nEnde (Abreise): 31.12.2026 13:00 Uhr\nStatus: Eingecheckt am 2
+ 9.12.2026 um 11:19 Uhr\nWohnung: Mechlerstraße 10\, Dachgeschoss Mitte\, 
+ 04105 Leipzig\nAdmin: https://checkin.stayinleipzig.de/admin
 LOCATION:Mechlerstraße 10\, 04105 Leipzig\, Deutschland
 STATUS:CONFIRMED
 TRANSP:OPAQUE
